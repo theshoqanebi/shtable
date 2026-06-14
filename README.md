@@ -32,8 +32,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shtable:
-    path: ../shtable   # or a git/pub.dev reference
+  shtable: ^0.1.0
 ```
 
 Then import it:
