@@ -1,0 +1,305 @@
+import 'package:flutter/material.dart';
+
+import 'builders/sh_table_column_builder.dart';
+import 'builders/sh_table_row_builder.dart';
+import 'models/sh_column.dart';
+import 'sh_table_controller.dart';
+import 'sh_table_theme.dart';
+import 'widgets/sh_table_tabs.dart';
+
+/// A configurable, paginated, selectable data table.
+///
+/// [SHTable] renders a Material [DataTable] driven by a list of [SHColumn]
+/// definitions and a list of row maps (`columnId -> value`). It adds:
+///
+/// * a leading checkbox column with select-all / per-row selection,
+/// * an optional 1-based index column,
+/// * weighted column widths that fill the available width,
+/// * optional client-side pagination with a windowed page bar,
+/// * price/count value formatting per column,
+/// * full theming via [SHTableTheme] and a configurable [direction].
+///
+/// State (current page, search and selection) lives in an [SHTableController]
+/// so it can be shared with surrounding widgets (search fields, bulk actions).
+///
+/// ```dart
+/// SHTable(
+///   controller: controller,
+///   columns: const [
+///     SHColumn(id: 'name', title: 'Name', weight: 3),
+///     SHColumn(id: 'price', title: 'Price', weight: 2, priceFormat: true),
+///   ],
+///   rows: rows,
+///   pagination: true,
+/// )
+/// ```
+class SHTable extends StatefulWidget {
+  /// Controller holding pagination, search and selection state.
+  final SHTableController controller;
+
+  /// Column definitions, in display order.
+  final List<SHColumn> columns;
+
+  /// Row data; each map is keyed by [SHColumn.id].
+  final List<Map<String, String>> rows;
+
+  /// Whether to show the 1-based index column.
+  final bool hasIndex;
+
+  /// Whether to paginate the rows and show the page bar.
+  final bool pagination;
+
+  /// When paginating, pad the last page with blank rows so every page has the
+  /// same height. Ignored when [pagination] is `false`.
+  final bool fillEmpty;
+
+  /// Header label for the index column.
+  final String indexLabel;
+
+  /// Maximum number of rows shown per page.
+  final int maxPageItems;
+
+  /// Horizontal gap between columns (passed to [DataTable.columnSpacing]).
+  final double columnSpacing;
+
+  /// Outer horizontal margin (passed to [DataTable.horizontalMargin]).
+  final double horizontalMargin;
+
+  /// Visual theme. Defaults to [SHTableTheme.light].
+  final SHTableTheme theme;
+
+  /// Layout direction of the table and pagination bar.
+  final TextDirection direction;
+
+  /// Localized labels for the pagination controls.
+  final SHTablePaginationLabels paginationLabels;
+
+  /// Number of page tabs visible in the pagination window.
+  final int paginationWindowSize;
+
+  /// Whether to wrap the table in an [Expanded]. Set to `false` when not
+  /// placing the table directly inside a [Column]/[Row]/[Flex].
+  final bool expanded;
+
+  const SHTable({
+    super.key,
+    required this.controller,
+    required this.columns,
+    required this.rows,
+    this.hasIndex = true,
+    this.pagination = false,
+    this.fillEmpty = true,
+    this.indexLabel = '#',
+    this.maxPageItems = 10,
+    this.columnSpacing = 12,
+    this.horizontalMargin = 12,
+    this.theme = SHTableTheme.light,
+    this.direction = TextDirection.ltr,
+    this.paginationLabels = const SHTablePaginationLabels(),
+    this.paginationWindowSize = 5,
+    this.expanded = true,
+  }) : assert(maxPageItems > 0, 'maxPageItems must be greater than 0');
+
+  @override
+  State<SHTable> createState() => _SHTableState();
+}
+
+class _SHTableState extends State<SHTable> {
+  bool _checkAll = false;
+  List<bool> _checkStatus = [];
+  double _totalWeight = 1;
+
+  SHTableController get _controller => widget.controller;
+  int get _currentPage => _controller.currentPage;
+  int get _lastPage => _controller.totalPages;
+
+  List<Map<String, String>> get _filteredRows =>
+      _controller.applySearch(widget.rows);
+
+  int get _pageStart => (_currentPage - 1) * widget.maxPageItems;
+
+  List<Map<String, String>> get _visibleRows {
+    final filtered = _filteredRows;
+    final start = _pageStart.clamp(0, filtered.length);
+    final end = (start + widget.maxPageItems).clamp(0, filtered.length);
+    final pageRows = filtered.sublist(start, end);
+    if (widget.pagination && widget.fillEmpty) {
+      final padding = widget.maxPageItems - pageRows.length;
+      return [...pageRows, ...List.generate(padding, (_) => <String, String>{})];
+    }
+    return [...pageRows];
+  }
+
+  List<bool> get _visibleChecks {
+    final start = _pageStart.clamp(0, _checkStatus.length);
+    final end = (start + widget.maxPageItems).clamp(0, _checkStatus.length);
+    return _checkStatus.sublist(start, end);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _resetChecks();
+    _updateTotalPages();
+    _controller.addListener(_onControllerUpdate);
+  }
+
+  @override
+  void didUpdateWidget(SHTable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerUpdate);
+      widget.controller.addListener(_onControllerUpdate);
+    }
+    if (oldWidget.rows.length != widget.rows.length) {
+      _resetChecks();
+      _updateTotalPages();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onControllerUpdate);
+    super.dispose();
+  }
+
+  void _onControllerUpdate() {
+    if (!_controller.hasSelection) {
+      _resetChecks();
+    }
+    _updateTotalPages();
+    if (mounted) setState(() {});
+  }
+
+  void _resetChecks() {
+    _checkStatus = List<bool>.filled(widget.rows.length, false);
+    _checkAll = false;
+  }
+
+  void _updateTotalPages() {
+    final total = (_filteredRows.length / widget.maxPageItems).ceil();
+    _controller.setTotalPages(total < 1 ? 1 : total);
+  }
+
+  void _computeTotalWeight() {
+    var sum = 1.0; // checkbox column
+    if (widget.hasIndex) sum += 1;
+    for (final column in widget.columns) {
+      if (!column.hidden) sum += column.weight;
+    }
+    _totalWeight = sum;
+  }
+
+  int get _visibleColumnCount {
+    var count = 1; // checkbox column
+    if (widget.hasIndex) count += 1;
+    count += widget.columns.where((c) => !c.hidden).length;
+    return count;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _computeTotalWeight();
+
+    final content = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final usableWidth = constraints.maxWidth -
+                    (widget.horizontalMargin * 2) -
+                    (widget.columnSpacing * (_visibleColumnCount - 1));
+                return _buildTable(usableWidth < 0 ? 0 : usableWidth);
+              },
+            ),
+            if (widget.pagination) _buildPaginationBar(),
+          ],
+        ),
+      ),
+    );
+
+    return widget.expanded ? Expanded(child: content) : content;
+  }
+
+  Widget _buildTable(double usableWidth) {
+    final theme = widget.theme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(theme.borderRadius - 1),
+      child: Directionality(
+        textDirection: widget.direction,
+        child: DataTable(
+          columnSpacing: widget.columnSpacing,
+          horizontalMargin: widget.horizontalMargin,
+          dataRowMinHeight: theme.dataRowMinHeight,
+          dataRowMaxHeight: double.infinity,
+          dividerThickness: theme.dividerThickness,
+          headingRowColor: WidgetStateProperty.resolveWith<Color?>(
+            (states) => theme.headingRowColor,
+          ),
+          columns: SHTableColumnBuilder(
+            userColumns: widget.columns,
+            hasIndexCol: widget.hasIndex,
+            indexColumnLabel: widget.indexLabel,
+            isAllChecked: _checkAll,
+            totalWeight: _totalWeight,
+            tableWidth: usableWidth,
+            theme: theme,
+            onCheckAll: _checkAllItems,
+          ).build(),
+          rows: SHTableRowBuilder(
+            startIndex: _pageStart,
+            columns: widget.columns,
+            rows: _visibleRows,
+            tableWidth: usableWidth,
+            totalWeight: _totalWeight,
+            checkedList: _visibleChecks,
+            hasIndexCol: widget.hasIndex,
+            theme: theme,
+            onItemCheck: _singleItemCheck,
+          ).build(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaginationBar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      color: widget.theme.paginationBackgroundColor,
+      child: SHTableTabs(
+        pagesCount: _lastPage,
+        currentPage: _currentPage,
+        direction: widget.direction,
+        theme: widget.theme,
+        labels: widget.paginationLabels,
+        windowSize: widget.paginationWindowSize,
+        onBack: _controller.previousPage,
+        onNext: _controller.nextPage,
+        onTab: _controller.goToPage,
+      ),
+    );
+  }
+
+  void _singleItemCheck(bool? value, int index) {
+    final globalIndex = _pageStart + index;
+    if (globalIndex < 0 || globalIndex >= _checkStatus.length) return;
+    final checked = value ?? false;
+    _checkStatus[globalIndex] = checked;
+    checked
+        ? _controller.selectItem(globalIndex)
+        : _controller.deselectItem(globalIndex);
+    if (mounted) setState(() {});
+  }
+
+  void _checkAllItems(bool? value) {
+    final checked = value ?? false;
+    _checkStatus = List<bool>.filled(widget.rows.length, checked);
+    _checkAll = checked;
+    checked
+        ? _controller.selectAll(widget.rows.length)
+        : _controller.clearSelection();
+    if (mounted) setState(() {});
+  }
+}

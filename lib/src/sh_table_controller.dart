@@ -1,0 +1,156 @@
+import 'package:flutter/foundation.dart';
+
+/// Holds and mutates the interactive state of an [SHTable]: the current page,
+/// the active search query and the set of selected row indexes.
+///
+/// The controller is a [ChangeNotifier]; create one, hand it to an [SHTable]
+/// and listen to it (or read its getters) to drive UI outside the table such
+/// as a search field, a selection counter or bulk-action buttons.
+///
+/// ```dart
+/// final controller = SHTableController();
+/// controller.searchFor('ali', 'name');
+/// final ids = controller.selectedIndexes;
+/// ```
+///
+/// Selection indexes are **global** across all (filtered) rows, not relative
+/// to the visible page.
+class SHTableController extends ChangeNotifier {
+  // --- Pagination state ---
+  int _currentPage = 1;
+  int _totalPages = 1;
+
+  /// The 1-based current page.
+  int get currentPage => _currentPage;
+
+  /// The total number of pages (>= 1).
+  int get totalPages => _totalPages;
+
+  // --- Search state ---
+  String _searchValue = '';
+  String _searchColId = '';
+
+  /// The active, trimmed search value (empty when no search is applied).
+  String get searchValue => _searchValue;
+
+  /// The id of the column the search is applied to.
+  String get searchColId => _searchColId;
+
+  /// Whether a search filter is currently active.
+  bool get hasSearch => _searchValue.isNotEmpty && _searchColId.isNotEmpty;
+
+  // --- Selection state ---
+  final List<int> _selectedIndexes = [];
+
+  /// The currently selected global row indexes (unmodifiable).
+  List<int> get selectedIndexes => List.unmodifiable(_selectedIndexes);
+
+  /// Whether at least one row is selected.
+  bool get hasSelection => _selectedIndexes.isNotEmpty;
+
+  /// Number of selected rows.
+  int get selectedCount => _selectedIndexes.length;
+
+  // --- Search actions ---
+
+  /// Filters rows where [colId]'s value contains [value] (case-insensitive),
+  /// resets to the first page and clears the current selection.
+  void searchFor(String value, String colId) {
+    _searchValue = value.trim();
+    _searchColId = colId;
+    _currentPage = 1; // reset to first page on new search
+    clearSelection();
+    notifyListeners();
+  }
+
+  /// Clears any active search and resets to the first page.
+  void clearSearch() {
+    if (!hasSearch && _currentPage == 1) return;
+    _searchValue = '';
+    _searchColId = '';
+    _currentPage = 1;
+    clearSelection();
+    notifyListeners();
+  }
+
+  /// Applies the current search state to [allRows]. Called by [SHTable];
+  /// returns [allRows] unchanged when no search is active.
+  List<Map<String, String>> applySearch(List<Map<String, String>> allRows) {
+    if (!hasSearch) return allRows;
+    final needle = _searchValue.toLowerCase();
+    return allRows
+        .where((row) => (row[_searchColId] ?? '').toLowerCase().contains(needle))
+        .toList();
+  }
+
+  // --- Pagination actions ---
+
+  /// Navigates to [page] if it is within `[1, totalPages]`.
+  void goToPage(int page) {
+    if (page < 1 || page > _totalPages || page == _currentPage) return;
+    _currentPage = page;
+    notifyListeners();
+  }
+
+  /// Advances to the next page when possible.
+  void nextPage() => goToPage(_currentPage + 1);
+
+  /// Returns to the previous page when possible.
+  void previousPage() => goToPage(_currentPage - 1);
+
+  /// Sets the total page count, clamping [currentPage] into range.
+  ///
+  /// Called by [SHTable] when the (filtered) row count changes; you normally
+  /// do not need to call this yourself.
+  void setTotalPages(int total) {
+    final clamped = total < 1 ? 1 : total;
+    if (_totalPages == clamped) {
+      if (_currentPage > clamped) {
+        _currentPage = clamped;
+        notifyListeners();
+      }
+      return;
+    }
+    _totalPages = clamped;
+    if (_currentPage > clamped) _currentPage = clamped;
+    notifyListeners();
+  }
+
+  // --- Selection actions ---
+
+  /// Selects the row at the global [index].
+  void selectItem(int index) {
+    if (!_selectedIndexes.contains(index)) {
+      _selectedIndexes.add(index);
+      notifyListeners();
+    }
+  }
+
+  /// Deselects the row at the global [index].
+  void deselectItem(int index) {
+    if (_selectedIndexes.remove(index)) notifyListeners();
+  }
+
+  /// Toggles selection of the row at the global [index].
+  void toggleItem(int index) {
+    _selectedIndexes.contains(index) ? deselectItem(index) : selectItem(index);
+  }
+
+  /// Selects every row in `[0, rowCount)`.
+  void selectAll(int rowCount) {
+    _selectedIndexes
+      ..clear()
+      ..addAll(List.generate(rowCount, (i) => i));
+    notifyListeners();
+  }
+
+  /// Clears the current selection.
+  void clearSelection() {
+    if (_selectedIndexes.isEmpty) return;
+    _selectedIndexes.clear();
+    notifyListeners();
+  }
+
+  /// Whether the row at the global [index] is selected.
+  bool isSelected(int index) => _selectedIndexes.contains(index);
+}

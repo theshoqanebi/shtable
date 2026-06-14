@@ -1,0 +1,174 @@
+# SHTable
+
+A configurable, paginated, selectable `DataTable` widget for Flutter.
+
+SHTable wraps Material's `DataTable` and adds the pieces apps usually have to
+rebuild by hand: a checkbox/select-all column, an optional index column,
+weighted column widths that fill the available space, client-side pagination
+with a windowed page bar, per-column price/count formatting, search/filtering,
+and full theming including RTL/LTR direction and localized pagination labels.
+
+All interactive state lives in an `SHTableController` (a `ChangeNotifier`), so
+selection, search and the current page can be shared with the rest of your UI.
+
+## Features
+
+- Weighted columns — each column's width is `tableWidth * weight / totalWeight`.
+- Built-in selection — per-row checkboxes plus a header select-all.
+- Optional 1-based index column with a customizable header label.
+- Client-side pagination with a sliding page window, first/last shortcuts and
+  ellipses; optionally pads short pages to a fixed height.
+- Search/filter on any column, case-insensitive, driven by the controller.
+- Value formatting per column: thousands separators (`priceFormat`) and
+  trailing-`.0` trimming (`countFormat`).
+- Full theming via `SHTableTheme` (colors, font, radius, sizes) with `light`
+  and `dark` presets.
+- Configurable `TextDirection` and localizable pagination labels
+  (`SHTablePaginationLabels`, with an `arabic` preset).
+
+## Installation
+
+Add the package to your `pubspec.yaml`:
+
+```yaml
+dependencies:
+  shtable:
+    path: ../shtable   # or a git/pub.dev reference
+```
+
+Then import it:
+
+```dart
+import 'package:shtable/shtable.dart';
+```
+
+## Quick start
+
+```dart
+final controller = SHTableController();
+
+final columns = const [
+  SHColumn(id: 'name',  title: 'Name',  weight: 3),
+  SHColumn(id: 'price', title: 'Price', weight: 2, priceFormat: true),
+  SHColumn(id: 'qty',   title: 'Qty',   weight: 1, countFormat: true, isNumeric: true),
+];
+
+final rows = <Map<String, String>>[
+  {'name': 'Widget', 'price': '12000', 'qty': '3.0'},
+  {'name': 'Gadget', 'price': '4500',  'qty': '1.5'},
+];
+
+// SHTable expands to fill its parent by default, so place it inside a Column.
+Column(
+  children: [
+    SHTable(
+      controller: controller,
+      columns: columns,
+      rows: rows,
+      hasIndex: true,
+      pagination: true,
+      maxPageItems: 10,
+    ),
+  ],
+);
+```
+
+> SHTable wraps itself in an `Expanded` by default. Put it inside a
+> `Column`/`Row`/`Flex`, or pass `expanded: false` to use it elsewhere.
+
+A complete, runnable demo (search, selection, pagination, theme and RTL/LTR
+toggles) lives in [`example/`](example/lib/main.dart).
+
+## Searching and selection
+
+Drive search and read selection from the controller:
+
+```dart
+// Filter the 'name' column.
+controller.searchFor(query, 'name');
+controller.clearSearch();
+
+// React to selection (e.g. enable a bulk-delete button).
+controller.addListener(() {
+  final selected = controller.selectedIndexes; // global row indexes
+  print('${controller.selectedCount} rows selected');
+});
+```
+
+Selection indexes are global across the filtered row set, not per page.
+
+## Theming
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  theme: SHTableTheme.light.copyWith(
+    headingRowColor: const Color(0xFF1B4332),
+    selectedRowColor: const Color(0xFF2D6A4F),
+    fontFamily: 'Cairo',
+    borderRadius: 12,
+  ),
+);
+```
+
+`SHTableTheme.light` and `SHTableTheme.dark` are provided as starting points;
+use `copyWith` to override individual values.
+
+## Right-to-left and localization
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  direction: TextDirection.rtl,
+  paginationLabels: SHTablePaginationLabels.arabic, // « السابق / التالي »
+  theme: SHTableTheme.light.copyWith(fontFamily: 'Cairo'),
+);
+```
+
+Provide your own `SHTablePaginationLabels(previous: ..., next: ...)` for any
+other language.
+
+## Column model
+
+```dart
+SHColumn(
+  id: 'price',        // key used to look up the value in each row map
+  title: 'Price',     // header text
+  weight: 2,          // relative width
+  isNumeric: true,    // numeric header alignment
+  priceFormat: true,  // 12000 -> "12,000"
+  countFormat: false, // 1.0 -> "1", 1.5 -> "1.5"
+  hidden: false,      // exclude from layout/rendering
+);
+```
+
+## API overview
+
+| Type | Purpose |
+| --- | --- |
+| `SHTable` | The table widget. |
+| `SHTableController` | Pagination, search and selection state (`ChangeNotifier`). |
+| `SHColumn` | Column definition (id, title, weight, formatting). |
+| `SHTableTheme` | Colors, font and sizing; `light` / `dark` presets + `copyWith`. |
+| `SHTablePaginationLabels` | Localized previous/next labels; `arabic` preset. |
+
+Lower-level building blocks (`SHTableTab`, `SHTableTabs`,
+`SHTableColumnBuilder`, `SHTableRowBuilder`) are also exported for custom
+layouts.
+
+## Testing
+
+```bash
+flutter test
+```
+
+The package ships with unit tests for the controller and widget tests covering
+rendering, selection, pagination and search.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
