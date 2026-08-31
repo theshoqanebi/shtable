@@ -70,6 +70,14 @@ class SHTableController extends ChangeNotifier {
   /// The total number of pages (>= 1).
   int get totalPages => _totalPages;
 
+  /// Whether there is a page before [currentPage]. Useful for enabling a
+  /// custom "previous" control.
+  bool get hasPreviousPage => _currentPage > 1;
+
+  /// Whether there is a page after [currentPage]. Useful for enabling a
+  /// custom "next" control.
+  bool get hasNextPage => _currentPage < _totalPages;
+
   // --- Search state ---
   String _searchValue = '';
   String _searchColId = '';

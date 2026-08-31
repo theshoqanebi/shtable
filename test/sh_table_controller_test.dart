@@ -46,6 +46,21 @@ void main() {
       c.nextPage();
       expect(c.currentPage, 2);
     });
+
+    test('hasPreviousPage/hasNextPage track the current page', () {
+      final c = SHTableController();
+      c.setTotalPages(3);
+      expect(c.hasPreviousPage, isFalse);
+      expect(c.hasNextPage, isTrue);
+
+      c.goToPage(2);
+      expect(c.hasPreviousPage, isTrue);
+      expect(c.hasNextPage, isTrue);
+
+      c.goToPage(3);
+      expect(c.hasPreviousPage, isTrue);
+      expect(c.hasNextPage, isFalse);
+    });
   });
 
   group('SHTableController search', () {
