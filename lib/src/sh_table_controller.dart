@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 /// Holds and mutates the interactive state of an [SHTable]: the current page,
 /// the active search query and the set of selected row indexes.
@@ -15,7 +16,50 @@ import 'package:flutter/foundation.dart';
 ///
 /// Selection indexes are **global** across all (filtered) rows, not relative
 /// to the visible page.
+///
+/// State mutations (e.g. [SHTable] recomputing [totalPages] from
+/// `didUpdateWidget` when the row count crosses a page boundary) can happen
+/// mid-frame. Notifying listeners synchronously in that case would call
+/// `setState()` on widgets that already built this frame — triggering
+/// "setState() or markNeedsBuild() called during build." — so
+/// [notifyListeners] defers to the end of the current frame whenever it is
+/// invoked during the build/layout/paint phase, and calls through
+/// immediately otherwise (so ordinary tap-driven changes stay synchronous).
 class SHTableController extends ChangeNotifier {
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    if (_duringBuildPhase) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!_disposed) super.notifyListeners();
+      });
+    } else {
+      super.notifyListeners();
+    }
+  }
+
+  /// Whether we're currently inside Flutter's build/layout/paint pipeline.
+  ///
+  /// Guarded with a try/catch: outside a running app (e.g. plain `test()`
+  /// unit tests with no Flutter binding initialized), [SchedulerBinding] is
+  /// unavailable, which just means there is no build phase to defer around.
+  bool get _duringBuildPhase {
+    try {
+      return SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // --- Pagination state ---
   int _currentPage = 1;
   int _totalPages = 1;
