@@ -1,3 +1,12 @@
+## 0.3.0
+
+- Add `SHTable.paginationBuilder` to let consumers build their own pagination
+  UI in place of the built-in page bar. Rows are still paginated by
+  `controller` and `maxPageItems` exactly as before; drive your UI with the
+  same `SHTableController` instance you already pass to `SHTable`.
+- Add `SHTableController.hasPreviousPage` / `hasNextPage` convenience getters
+  for enabling/disabling next/previous controls.
+
 ## 0.2.0
 
 - Add `SHTable.selectable` (default `true`). Set to `false` to omit the
