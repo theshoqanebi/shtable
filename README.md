@@ -18,7 +18,8 @@ selection, search and the current page can be shared with the rest of your UI.
   `selectable: false` to drop the checkbox column and disable selection.
 - Optional 1-based index column with a customizable header label.
 - Client-side pagination with a sliding page window, first/last shortcuts and
-  ellipses; optionally pads short pages to a fixed height.
+  ellipses; optionally pads short pages to a fixed height. Swap in your own
+  pagination UI with `paginationBuilder`.
 - Search/filter on any column, case-insensitive, driven by the controller.
 - Value formatting per column: thousands separators (`priceFormat`) and
   trailing-`.0` trimming (`countFormat`).
@@ -127,6 +128,43 @@ SHTable(
 
 `SHTableTheme.light` and `SHTableTheme.dark` are provided as starting points;
 use `copyWith` to override individual values.
+
+## Custom pagination UI
+
+Rows are always paginated by `controller` and `maxPageItems`; by default
+`SHTable` renders its own page bar for that state. Pass `paginationBuilder` to
+render your own UI instead — it replaces the built-in bar, and since it's the
+same `controller` you passed to `SHTable`, you drive it directly with
+`previousPage()` / `nextPage()` / `goToPage(page)` and read `currentPage` /
+`totalPages` / `hasPreviousPage` / `hasNextPage`:
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  pagination: true,
+  paginationBuilder: (context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      IconButton(
+        icon: const Icon(Icons.chevron_left),
+        onPressed: controller.hasPreviousPage ? controller.previousPage : null,
+      ),
+      Text('${controller.currentPage} / ${controller.totalPages}'),
+      IconButton(
+        icon: const Icon(Icons.chevron_right),
+        onPressed: controller.hasNextPage ? controller.nextPage : null,
+      ),
+    ],
+  ),
+);
+```
+
+`SHTable` already listens to `controller` and rebuilds (calling
+`paginationBuilder` again) whenever it changes, so there's no need to wrap it
+in your own listener. `pagination` still controls whether the footer —
+built-in or custom — renders at all.
 
 ## Right-to-left and localization
 
