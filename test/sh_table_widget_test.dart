@@ -23,6 +23,30 @@ Widget _wrap(Widget child) => MaterialApp(
       ),
     );
 
+/// Mimics an app's own thin wrapper around [SHTable] (e.g. an
+/// `AppDataTable`): it constructs the [SHTable] widget from inside its own
+/// `build()`, one element deeper than whoever else in the tree also listens
+/// to [controller]. That extra layer is what makes a sibling listener's
+/// `setState()` land outside the current build target's subtree when
+/// [SHTable] recomputes total pages mid-build.
+class _TableWrapper extends StatelessWidget {
+  const _TableWrapper({required this.controller, required this.rowCount});
+
+  final SHTableController controller;
+  final int rowCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return SHTable(
+      controller: controller,
+      columns: _columns,
+      rows: _rows(rowCount),
+      pagination: true,
+      maxPageItems: 10,
+    );
+  }
+}
+
 void main() {
   testWidgets('renders headers and rows', (tester) async {
     final controller = SHTableController();
@@ -111,5 +135,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.totalPages, 2);
     expect(controller.currentPage, 1);
+  });
+
+  testWidgets(
+      'growing past a page boundary does not crash a sibling listener',
+      (tester) async {
+    // Regression test: a table sitting at exactly one page (10/10 items)
+    // that grows past the page boundary (11 items -> 2 pages) used to throw
+    // "setState() or markNeedsBuild() called during build" in any sibling
+    // widget (e.g. a selected-rows action bar) listening to the same
+    // controller via ListenableBuilder, because SHTable.didUpdateWidget
+    // called controller.setTotalPages -> notifyListeners synchronously
+    // mid-build, after that sibling had already built this frame. Reproducing
+    // it requires SHTable to sit behind its own wrapper widget (see
+    // _TableWrapper) -- when SHTable is a *direct* child alongside the
+    // listener, Flutter's "currently building" element is still their common
+    // parent while didUpdateWidget runs, which happens to keep the sibling
+    // in scope; a wrapper narrows that scope to just the wrapper's subtree,
+    // which is exactly the shape a real app's own table wrapper has.
+    final controller = SHTableController();
+    var rowCount = 10;
+    late StateSetter setOuterState;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              setOuterState = setState;
+              return Column(
+                children: [
+                  _TableWrapper(controller: controller, rowCount: rowCount),
+                  ListenableBuilder(
+                    listenable: controller,
+                    builder: (context, _) =>
+                        Text('selected: ${controller.selectedCount}'),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.totalPages, 1);
+
+    setOuterState(() => rowCount = 11);
+    await tester.pump(); // used to throw during this build pass
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpAndSettle();
+    expect(controller.totalPages, 2);
   });
 }
