@@ -1,3 +1,9 @@
+## 0.2.0
+
+- Add `SHTable.selectable` (default `true`). Set to `false` to omit the
+  leading checkbox column from the header and every row and prevent rows
+  from being selected through the UI -- useful for read-only tables.
+
 ## 0.1.1
 
 - Fix: `SHTableController.notifyListeners` now defers to the end of the

@@ -33,7 +33,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shtable: ^0.1.0
+  shtable: ^0.2.0
 ```
 
 Then import it:
