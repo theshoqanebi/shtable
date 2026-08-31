@@ -2,7 +2,7 @@ name: shtable
 description: >-
   A configurable, paginated, selectable Flutter DataTable with weighted columns,
   an index column, search, row selection and full RTL/LTR theming.
-version: 0.4.0
+version: 0.4.1
 repository: https://github.com/theshoqanebi/shtable
 issue_tracker: https://github.com/theshoqanebi/shtable/issues
 

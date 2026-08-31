@@ -1,3 +1,12 @@
+## 0.4.1
+
+- Fix: with `pagination: false`, `SHTable` now renders every (filtered) row.
+  Previously rows were still sliced to `maxPageItems`, silently hiding
+  everything past the first page with no page bar to reach it. When
+  pagination is off, `maxPageItems` is ignored and
+  `SHTableController.totalPages` stays at 1. Total pages are also recomputed
+  when `pagination` or `maxPageItems` change at runtime.
+
 ## 0.4.0
 
 - Add `SHTable.decoration` for an optional border, background color,
