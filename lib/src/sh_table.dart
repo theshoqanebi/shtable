@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shimmer/shimmer.dart';
 
 import 'builders/sh_table_column_builder.dart';
 import 'builders/sh_table_row_builder.dart';
@@ -22,7 +23,8 @@ import 'widgets/sh_table_tabs.dart';
 /// * price/count value formatting per column,
 /// * full theming via [SHTableTheme] and a configurable [direction],
 /// * an optional [decoration] for a border, background or shadow around the
-///   table.
+///   table,
+/// * a shimmer loading state via [isLoading].
 ///
 /// State (current page, search and selection) lives in an [SHTableController]
 /// so it can be shared with surrounding widgets (search fields, bulk actions).
@@ -154,6 +156,27 @@ class SHTable extends StatefulWidget {
   /// (built-in or custom) renders at all.
   final WidgetBuilder? paginationBuilder;
 
+  /// Whether the table is in a loading state.
+  ///
+  /// While `true`, data rows are replaced with shimmering placeholder bars
+  /// ([shimmerRowCount] rows of them) and the pagination footer is hidden;
+  /// the header row stays visible. Shimmer colors come from
+  /// [SHTableTheme.shimmerBaseColor] and [SHTableTheme.shimmerHighlightColor].
+  ///
+  /// ```dart
+  /// SHTable(
+  ///   controller: controller,
+  ///   columns: columns,
+  ///   rows: rows, // typically still empty while loading
+  ///   isLoading: _isFetching,
+  /// )
+  /// ```
+  final bool isLoading;
+
+  /// Number of shimmer placeholder rows shown while [isLoading] is `true`.
+  /// Defaults to [maxPageItems].
+  final int? shimmerRowCount;
+
   /// Whether to wrap the table in an [Expanded]. Set to `false` when not
   /// placing the table directly inside a [Column]/[Row]/[Flex].
   final bool expanded;
@@ -177,8 +200,14 @@ class SHTable extends StatefulWidget {
     this.paginationLabels = const SHTablePaginationLabels(),
     this.paginationWindowSize = 5,
     this.paginationBuilder,
+    this.isLoading = false,
+    this.shimmerRowCount,
     this.expanded = true,
-  }) : assert(maxPageItems > 0, 'maxPageItems must be greater than 0');
+  })  : assert(maxPageItems > 0, 'maxPageItems must be greater than 0'),
+        assert(
+          shimmerRowCount == null || shimmerRowCount > 0,
+          'shimmerRowCount must be greater than 0',
+        );
 
   @override
   State<SHTable> createState() => _SHTableState();
@@ -325,7 +354,7 @@ class _SHTableState extends State<SHTable> {
                 },
               ),
             ),
-            if (widget.pagination)
+            if (widget.pagination && !widget.isLoading)
               widget.paginationBuilder?.call(context) ?? _buildPaginationBar(),
           ],
         ),
@@ -361,25 +390,82 @@ class _SHTableState extends State<SHTable> {
             totalWeight: _totalWeight,
             tableWidth: usableWidth,
             theme: theme,
-            onCheckAll: _checkAllItems,
-            onSort: (colId, ascending) =>
-                _controller.sortBy(colId, ascending: ascending),
+            onCheckAll: widget.isLoading ? (_) {} : _checkAllItems,
+            onSort: widget.isLoading
+                ? null
+                : (colId, ascending) =>
+                    _controller.sortBy(colId, ascending: ascending),
           ).build(),
-          rows: SHTableRowBuilder(
-            startIndex: _pageStart,
-            columns: widget.columns,
-            rows: _visibleRows,
-            tableWidth: usableWidth,
-            totalWeight: _totalWeight,
-            checkedList: _visibleChecks,
-            hasIndexCol: widget.hasIndex,
-            hasSelectionCol: widget.selectable,
-            theme: theme,
-            onItemCheck: _singleItemCheck,
-          ).build(),
+          rows: widget.isLoading
+              ? _buildShimmerRows(usableWidth)
+              : SHTableRowBuilder(
+                  startIndex: _pageStart,
+                  columns: widget.columns,
+                  rows: _visibleRows,
+                  tableWidth: usableWidth,
+                  totalWeight: _totalWeight,
+                  checkedList: _visibleChecks,
+                  hasIndexCol: widget.hasIndex,
+                  hasSelectionCol: widget.selectable,
+                  theme: theme,
+                  onItemCheck: _singleItemCheck,
+                ).build(),
         ),
       ),
     );
+  }
+
+  /// Placeholder rows shown while [SHTable.isLoading]: one shimmering
+  /// rounded bar per visible cell, striped with the same row colors as real
+  /// rows so the skeleton matches the loaded table.
+  List<DataRow> _buildShimmerRows(double usableWidth) {
+    final theme = widget.theme;
+    final unitWidth = usableWidth / _totalWeight;
+    final count = widget.shimmerRowCount ?? widget.maxPageItems;
+
+    DataCell shimmerCell(double width) {
+      return DataCell(
+        SizedBox(
+          width: width,
+          child: Shimmer.fromColors(
+            baseColor: theme.shimmerBaseColor,
+            highlightColor: theme.shimmerHighlightColor,
+            child: Container(
+              height: 14,
+              margin: EdgeInsets.symmetric(horizontal: width * 0.15),
+              decoration: BoxDecoration(
+                color: theme.shimmerBaseColor,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Color rowColorAt(int index) {
+      final colors = theme.rowColors;
+      if (colors != null && colors.isNotEmpty) {
+        return colors[index % colors.length];
+      }
+      return theme.rowColor;
+    }
+
+    return List.generate(count, (index) {
+      final cells = <DataCell>[];
+      if (widget.selectable) cells.add(shimmerCell(unitWidth));
+      if (widget.hasIndex) cells.add(shimmerCell(unitWidth));
+      for (final col in widget.columns) {
+        if (col.hidden) continue;
+        cells.add(shimmerCell(usableWidth * (col.weight / _totalWeight)));
+      }
+      return DataRow(
+        cells: cells,
+        color: WidgetStateProperty.resolveWith<Color?>(
+          (states) => rowColorAt(index),
+        ),
+      );
+    });
   }
 
   Widget _buildPaginationBar() {

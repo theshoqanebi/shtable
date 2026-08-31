@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:shtable/shtable.dart';
 
 const _columns = [
@@ -175,6 +176,42 @@ void main() {
     expect(find.byType(Checkbox), findsNothing);
     expect(controller.selectedCount, 0);
     expect(controller.hasSelection, isFalse);
+  });
+
+  testWidgets('isLoading shows shimmer placeholder rows instead of data',
+      (tester) async {
+    final controller = SHTableController();
+
+    Widget build({required bool isLoading}) => _wrap(
+          SHTable(
+            controller: controller,
+            columns: _columns,
+            rows: _rows(3),
+            pagination: true,
+            maxPageItems: 10,
+            shimmerRowCount: 4,
+            isLoading: isLoading,
+          ),
+        );
+
+    await tester.pumpWidget(build(isLoading: true));
+    await tester.pump();
+
+    expect(find.byType(Shimmer), findsWidgets);
+    expect(find.text('Name'), findsOneWidget); // header stays visible
+    expect(find.text('Item 0'), findsNothing); // no data rows
+    expect(find.byType(SHTableTab), findsNothing); // footer hidden
+
+    final table = tester.widget<DataTable>(find.byType(DataTable));
+    expect(table.rows.length, 4); // shimmerRowCount placeholder rows
+
+    // Loading finished: data renders, shimmer and footer come back.
+    await tester.pumpWidget(build(isLoading: false));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Shimmer), findsNothing);
+    expect(find.text('Item 0'), findsOneWidget);
+    expect(find.byType(SHTableTab), findsWidgets);
   });
 
   testWidgets('tapping a sortable header sorts, tapping again reverses',

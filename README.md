@@ -30,6 +30,8 @@ selection, search and the current page can be shared with the rest of your UI.
   and `dark` presets, an optional `rowColors` list for zebra/alternating row
   backgrounds, and an optional `decoration` (border, background, shadow)
   painted around the table.
+- Shimmer loading state via `isLoading` — themeable placeholder rows while
+  data is being fetched.
 - Configurable `TextDirection` and localizable pagination labels
   (`SHTablePaginationLabels`, with an `arabic` preset).
 
@@ -198,6 +200,29 @@ SHTable(
 Any border width in `decoration` is accounted for automatically when sizing
 columns. For rounded corners to line up with the clipped heading/row
 backgrounds, give `decoration` a `borderRadius` matching `theme.borderRadius`.
+
+## Loading state
+
+Set `isLoading: true` while fetching data and the table shows shimmering
+placeholder bars (via [`shimmer`](https://pub.dev/packages/shimmer)) in place
+of data rows — the header stays visible and the pagination footer is hidden
+until loading finishes. `shimmerRowCount` controls how many placeholder rows
+render (defaults to `maxPageItems`), and the shimmer colors are themeable via
+`theme.shimmerBaseColor` / `theme.shimmerHighlightColor`:
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows, // typically still empty while loading
+  pagination: true,
+  isLoading: _isFetching,
+  shimmerRowCount: 6,
+);
+```
+
+Placeholder rows follow the same `rowColors` striping as real rows, so the
+skeleton matches the loaded table.
 
 ## Custom pagination UI
 

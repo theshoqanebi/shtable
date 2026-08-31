@@ -76,6 +76,13 @@ class SHTableTheme {
   /// Color of disabled "previous"/"next" pagination controls.
   final Color paginationDisabledColor;
 
+  /// Base color of the shimmer placeholder bars shown while
+  /// `SHTable.isLoading` is `true`.
+  final Color shimmerBaseColor;
+
+  /// Moving highlight color of the shimmer placeholder bars.
+  final Color shimmerHighlightColor;
+
   /// Optional font family applied to headers and pagination controls.
   final String? fontFamily;
 
@@ -113,6 +120,8 @@ class SHTableTheme {
     this.ellipsisColor = Colors.grey,
     this.paginationEnabledColor = const Color(0xFF003763),
     this.paginationDisabledColor = const Color(0xFF575B61),
+    this.shimmerBaseColor = const Color(0xFFE0E0E0),
+    this.shimmerHighlightColor = const Color(0xFFF5F5F5),
     this.fontFamily,
     this.headingFontSize = 16,
     this.borderRadius = 8,
@@ -142,6 +151,8 @@ class SHTableTheme {
     tabUnselectedTextColor: Colors.white,
     paginationEnabledColor: Colors.white,
     paginationDisabledColor: Color(0xFF6B6B6B),
+    shimmerBaseColor: Color(0xFF3A3A3A),
+    shimmerHighlightColor: Color(0xFF4A4A4A),
   );
 
   /// Returns a copy of this theme with the given fields replaced.
@@ -164,6 +175,8 @@ class SHTableTheme {
     Color? ellipsisColor,
     Color? paginationEnabledColor,
     Color? paginationDisabledColor,
+    Color? shimmerBaseColor,
+    Color? shimmerHighlightColor,
     String? fontFamily,
     double? headingFontSize,
     double? borderRadius,
@@ -194,6 +207,9 @@ class SHTableTheme {
           paginationEnabledColor ?? this.paginationEnabledColor,
       paginationDisabledColor:
           paginationDisabledColor ?? this.paginationDisabledColor,
+      shimmerBaseColor: shimmerBaseColor ?? this.shimmerBaseColor,
+      shimmerHighlightColor:
+          shimmerHighlightColor ?? this.shimmerHighlightColor,
       fontFamily: fontFamily ?? this.fontFamily,
       headingFontSize: headingFontSize ?? this.headingFontSize,
       borderRadius: borderRadius ?? this.borderRadius,
