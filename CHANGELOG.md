@@ -1,3 +1,19 @@
+## 0.5.0
+
+- Add header-tap sorting: mark a column `sortable: true` and tapping its
+  header sorts ascending, tapping again reverses, with the standard
+  `DataTable` sort arrow. Values that parse as numbers compare numerically,
+  everything else case-insensitively as text. Sort state lives in
+  `SHTableController` (`sortColumnId`, `sortAscending`, `hasSort`) with
+  `sortBy` / `clearSort` for programmatic control. Sorting resets to the
+  first page and clears the selection.
+- Add a shimmer loading state: set `SHTable.isLoading` and data rows are
+  replaced with shimmering placeholder bars (`shimmerRowCount` of them,
+  defaulting to `maxPageItems`) while the header stays visible and the
+  pagination footer hides. Colors are themeable via
+  `SHTableTheme.shimmerBaseColor` / `shimmerHighlightColor`. Adds a
+  dependency on `shimmer: ^4.0.0`.
+
 ## 0.4.1
 
 - Fix: with `pagination: false`, `SHTable` now renders every (filtered) row.
