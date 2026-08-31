@@ -1,3 +1,12 @@
+## 0.1.1
+
+- Fix: `SHTableController.notifyListeners` now defers to the end of the
+  current frame when called during the build/layout/paint phase (e.g. from
+  `SHTable.didUpdateWidget` when the row count crosses a page boundary),
+  instead of notifying synchronously. Fixes a "setState() or markNeedsBuild()
+  called during build" crash in apps where another widget listens to the same
+  controller behind its own wrapper around `SHTable`.
+
 ## 0.1.0
 
 Initial release.
