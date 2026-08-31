@@ -11,6 +11,7 @@ import '../sh_table_theme.dart';
 class SHTableColumnBuilder {
   final List<SHColumn> userColumns;
   final bool hasIndexCol;
+  final bool hasSelectionCol;
   final bool isAllChecked;
   final String indexColumnLabel;
   final double totalWeight;
@@ -21,6 +22,7 @@ class SHTableColumnBuilder {
   const SHTableColumnBuilder({
     required this.userColumns,
     required this.hasIndexCol,
+    required this.hasSelectionCol,
     required this.indexColumnLabel,
     required this.isAllChecked,
     required this.totalWeight,
@@ -29,16 +31,16 @@ class SHTableColumnBuilder {
     required this.onCheckAll,
   });
 
-  /// Builds the ordered column list: select column, optional index column,
-  /// then every visible user column.
+  /// Builds the ordered column list: optional select column, optional index
+  /// column, then every visible user column.
   List<DataColumn> build() {
     final columns = userColumns
         .where((col) => !col.hidden)
         .map(_dataColumn)
         .toList();
 
-    columns.insert(0, _checkColumn());
-    if (hasIndexCol) columns.insert(1, _indexColumn());
+    if (hasIndexCol) columns.insert(0, _indexColumn());
+    if (hasSelectionCol) columns.insert(0, _checkColumn());
     return columns;
   }
 

@@ -12,7 +12,7 @@ import 'widgets/sh_table_tabs.dart';
 /// [SHTable] renders a Material [DataTable] driven by a list of [SHColumn]
 /// definitions and a list of row maps (`columnId -> value`). It adds:
 ///
-/// * a leading checkbox column with select-all / per-row selection,
+/// * an optional leading checkbox column with select-all / per-row selection,
 /// * an optional 1-based index column,
 /// * weighted column widths that fill the available width,
 /// * optional client-side pagination with a windowed page bar,
@@ -45,6 +45,11 @@ class SHTable extends StatefulWidget {
 
   /// Whether to show the 1-based index column.
   final bool hasIndex;
+
+  /// Whether to show the leading checkbox column and allow row selection.
+  /// When `false`, no checkbox column is rendered and rows cannot be
+  /// selected through the UI.
+  final bool selectable;
 
   /// Whether to paginate the rows and show the page bar.
   final bool pagination;
@@ -87,6 +92,7 @@ class SHTable extends StatefulWidget {
     required this.columns,
     required this.rows,
     this.hasIndex = true,
+    this.selectable = true,
     this.pagination = false,
     this.fillEmpty = true,
     this.indexLabel = '#',
@@ -182,16 +188,18 @@ class _SHTableState extends State<SHTable> {
   }
 
   void _computeTotalWeight() {
-    var sum = 1.0; // checkbox column
+    var sum = 0.0;
+    if (widget.selectable) sum += 1; // checkbox column
     if (widget.hasIndex) sum += 1;
     for (final column in widget.columns) {
       if (!column.hidden) sum += column.weight;
     }
-    _totalWeight = sum;
+    _totalWeight = sum == 0 ? 1 : sum;
   }
 
   int get _visibleColumnCount {
-    var count = 1; // checkbox column
+    var count = 0;
+    if (widget.selectable) count += 1; // checkbox column
     if (widget.hasIndex) count += 1;
     count += widget.columns.where((c) => !c.hidden).length;
     return count;
@@ -241,6 +249,7 @@ class _SHTableState extends State<SHTable> {
           columns: SHTableColumnBuilder(
             userColumns: widget.columns,
             hasIndexCol: widget.hasIndex,
+            hasSelectionCol: widget.selectable,
             indexColumnLabel: widget.indexLabel,
             isAllChecked: _checkAll,
             totalWeight: _totalWeight,
@@ -256,6 +265,7 @@ class _SHTableState extends State<SHTable> {
             totalWeight: _totalWeight,
             checkedList: _visibleChecks,
             hasIndexCol: widget.hasIndex,
+            hasSelectionCol: widget.selectable,
             theme: theme,
             onItemCheck: _singleItemCheck,
           ).build(),

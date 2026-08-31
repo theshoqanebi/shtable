@@ -14,7 +14,8 @@ selection, search and the current page can be shared with the rest of your UI.
 ## Features
 
 - Weighted columns — each column's width is `tableWidth * weight / totalWeight`.
-- Built-in selection — per-row checkboxes plus a header select-all.
+- Built-in selection — per-row checkboxes plus a header select-all; set
+  `selectable: false` to drop the checkbox column and disable selection.
 - Optional 1-based index column with a customizable header label.
 - Client-side pagination with a sliding page window, first/last shortcuts and
   ellipses; optionally pads short pages to a fixed height.
@@ -95,6 +96,18 @@ controller.addListener(() {
 ```
 
 Selection indexes are global across the filtered row set, not per page.
+
+Pass `selectable: false` to hide the checkbox column and prevent rows from
+being selected through the UI (e.g. a read-only table):
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  selectable: false,
+);
+```
 
 ## Theming
 

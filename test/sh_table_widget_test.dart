@@ -91,6 +91,25 @@ void main() {
     expect(controller.hasSelection, isTrue);
   });
 
+  testWidgets('selectable: false hides the checkbox column entirely',
+      (tester) async {
+    final controller = SHTableController();
+    await tester.pumpWidget(
+      _wrap(
+        SHTable(
+          controller: controller,
+          columns: _columns,
+          rows: _rows(5),
+          selectable: false,
+        ),
+      ),
+    );
+
+    expect(find.byType(Checkbox), findsNothing);
+    expect(controller.selectedCount, 0);
+    expect(controller.hasSelection, isFalse);
+  });
+
   testWidgets('pagination computes total pages and navigates', (tester) async {
     final controller = SHTableController();
     await tester.pumpWidget(

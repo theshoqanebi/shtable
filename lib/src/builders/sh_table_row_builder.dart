@@ -4,8 +4,8 @@ import 'package:intl/intl.dart';
 import '../models/sh_column.dart';
 import '../sh_table_theme.dart';
 
-/// Builds the [DataRow] list for an [SHTable], including the leading checkbox
-/// cell, the optional index cell and one cell per visible column.
+/// Builds the [DataRow] list for an [SHTable], including the optional leading
+/// checkbox cell, the optional index cell and one cell per visible column.
 ///
 /// This is an internal helper used by `SHTable`. Empty row maps (`{}`) render
 /// as blank padding rows, which `SHTable` uses to keep a fixed page height.
@@ -18,6 +18,7 @@ class SHTableRowBuilder {
   final double totalWeight;
   final List<bool> checkedList;
   final bool hasIndexCol;
+  final bool hasSelectionCol;
   final SHTableTheme theme;
   final void Function(bool?, int) onItemCheck;
 
@@ -29,6 +30,7 @@ class SHTableRowBuilder {
     required this.totalWeight,
     required this.checkedList,
     required this.hasIndexCol,
+    required this.hasSelectionCol,
     required this.theme,
     required this.onItemCheck,
   });
@@ -50,7 +52,8 @@ class SHTableRowBuilder {
     if (rowData.isEmpty) return _emptyRow();
 
     final isChecked = index < checkedList.length && checkedList[index];
-    final cells = <DataCell>[_checkBoxCell(index, isChecked)];
+    final cells = <DataCell>[];
+    if (hasSelectionCol) cells.add(_checkBoxCell(index, isChecked));
     if (hasIndexCol) cells.add(_indexCell(index, isChecked));
 
     for (final col in columns) {
@@ -88,7 +91,8 @@ class SHTableRowBuilder {
   }
 
   DataRow _emptyRow() {
-    final cells = <DataCell>[_emptyCell()];
+    final cells = <DataCell>[];
+    if (hasSelectionCol) cells.add(_emptyCell());
     if (hasIndexCol) cells.add(_emptyCell());
     for (final col in columns) {
       if (!col.hidden) cells.add(_emptyCell());
