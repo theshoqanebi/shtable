@@ -1,3 +1,14 @@
+## 0.4.0
+
+- Add `SHTable.decoration` for an optional border, background color,
+  gradient or box shadow painted around the table, independent of `theme`.
+  Any border width is accounted for automatically when sizing columns.
+- Add `SHTableTheme.rowColors`, an optional list of colors cycled through
+  for unselected row backgrounds (zebra/alternating striping, or any
+  repeating N-color pattern), indexed by each row's position across the full
+  (filtered) row set so the pattern stays continuous across pages. Selected
+  rows are unaffected -- they always use `selectedRowColor`.
+
 ## 0.3.0
 
 - Add `SHTable.paginationBuilder` to let consumers build their own pagination
