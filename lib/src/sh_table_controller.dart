@@ -2,7 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
 /// Holds and mutates the interactive state of an [SHTable]: the current page,
-/// the active search query and the set of selected row indexes.
+/// the active search query, the active sort and the set of selected row
+/// indexes.
 ///
 /// The controller is a [ChangeNotifier]; create one, hand it to an [SHTable]
 /// and listen to it (or read its getters) to drive UI outside the table such
@@ -91,6 +92,20 @@ class SHTableController extends ChangeNotifier {
   /// Whether a search filter is currently active.
   bool get hasSearch => _searchValue.isNotEmpty && _searchColId.isNotEmpty;
 
+  // --- Sort state ---
+  String _sortColumnId = '';
+  bool _sortAscending = true;
+
+  /// The id of the column the table is sorted by (empty when unsorted).
+  String get sortColumnId => _sortColumnId;
+
+  /// Whether the active sort is ascending. Meaningless while [hasSort] is
+  /// `false`.
+  bool get sortAscending => _sortAscending;
+
+  /// Whether a sort is currently active.
+  bool get hasSort => _sortColumnId.isNotEmpty;
+
   // --- Selection state ---
   final List<int> _selectedIndexes = [];
 
@@ -133,6 +148,55 @@ class SHTableController extends ChangeNotifier {
     return allRows
         .where((row) => (row[_searchColId] ?? '').toLowerCase().contains(needle))
         .toList();
+  }
+
+  // --- Sort actions ---
+
+  /// Sorts the table by [colId], resets to the first page and clears the
+  /// current selection (row indexes change meaning once rows reorder).
+  ///
+  /// When [ascending] is omitted: sorting a new column starts ascending, and
+  /// sorting the column that is already active reverses the direction --
+  /// tapping a sortable header therefore toggles between ascending and
+  /// descending. Pass [ascending] explicitly to force a direction.
+  void sortBy(String colId, {bool? ascending}) {
+    final asc = ascending ?? (_sortColumnId == colId ? !_sortAscending : true);
+    _sortColumnId = colId;
+    _sortAscending = asc;
+    _currentPage = 1;
+    clearSelection();
+    notifyListeners();
+  }
+
+  /// Removes any active sort, restoring the original row order.
+  void clearSort() {
+    if (!hasSort) return;
+    _sortColumnId = '';
+    _sortAscending = true;
+    clearSelection();
+    notifyListeners();
+  }
+
+  /// Applies the current sort state to [rows]. Called by [SHTable]; returns
+  /// [rows] unchanged when no sort is active.
+  ///
+  /// Values that both parse as numbers are compared numerically; everything
+  /// else is compared case-insensitively as text. Missing values sort as
+  /// empty strings.
+  List<Map<String, String>> applySort(List<Map<String, String>> rows) {
+    if (!hasSort) return rows;
+    final sorted = [...rows];
+    sorted.sort((a, b) {
+      final av = a[_sortColumnId] ?? '';
+      final bv = b[_sortColumnId] ?? '';
+      final an = num.tryParse(av);
+      final bn = num.tryParse(bv);
+      final cmp = (an != null && bn != null)
+          ? an.compareTo(bn)
+          : av.toLowerCase().compareTo(bv.toLowerCase());
+      return _sortAscending ? cmp : -cmp;
+    });
+    return sorted;
   }
 
   // --- Pagination actions ---

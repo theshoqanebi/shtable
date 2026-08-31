@@ -21,6 +21,9 @@ selection, search and the current page can be shared with the rest of your UI.
   ellipses; optionally pads short pages to a fixed height. Swap in your own
   pagination UI with `paginationBuilder`.
 - Search/filter on any column, case-insensitive, driven by the controller.
+- Header-tap sorting on columns marked `sortable` — tap again to reverse;
+  numeric values compare numerically, text case-insensitively. Also drivable
+  programmatically via `controller.sortBy` / `clearSort`.
 - Value formatting per column: thousands separators (`priceFormat`) and
   trailing-`.0` trimming (`countFormat`).
 - Full theming via `SHTableTheme` (colors, font, radius, sizes) with `light`
@@ -111,6 +114,33 @@ SHTable(
   selectable: false,
 );
 ```
+
+## Sorting
+
+Mark a column `sortable: true` and its header becomes tappable: the first tap
+sorts ascending, tapping the same header again reverses the direction, and
+the standard `DataTable` sort arrow shows the active column and direction.
+Values that parse as numbers are compared numerically; everything else is
+compared case-insensitively as text.
+
+```dart
+const columns = [
+  SHColumn(id: 'name',  title: 'Name',  weight: 3, sortable: true),
+  SHColumn(id: 'price', title: 'Price', weight: 2, sortable: true, priceFormat: true),
+];
+```
+
+You can also drive sorting programmatically through the controller:
+
+```dart
+controller.sortBy('price');                   // ascending
+controller.sortBy('price');                   // same column again -> reversed
+controller.sortBy('price', ascending: false); // force a direction
+controller.clearSort();                       // restore original order
+```
+
+Sorting resets to the first page and clears the current selection, since row
+indexes change meaning once rows reorder.
 
 ## Theming
 
@@ -233,6 +263,7 @@ SHColumn(
   priceFormat: true,  // 12000 -> "12,000"
   countFormat: false, // 1.0 -> "1", 1.5 -> "1.5"
   hidden: false,      // exclude from layout/rendering
+  sortable: true,     // tap header to sort; tap again to reverse
 );
 ```
 
@@ -241,7 +272,7 @@ SHColumn(
 | Type | Purpose |
 | --- | --- |
 | `SHTable` | The table widget. |
-| `SHTableController` | Pagination, search and selection state (`ChangeNotifier`). |
+| `SHTableController` | Pagination, search, sort and selection state (`ChangeNotifier`). |
 | `SHColumn` | Column definition (id, title, weight, formatting). |
 | `SHTableTheme` | Colors, font and sizing; `light` / `dark` presets + `copyWith`. |
 | `SHTablePaginationLabels` | Localized previous/next labels; `arabic` preset. |

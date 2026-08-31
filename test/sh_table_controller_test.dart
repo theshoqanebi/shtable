@@ -103,6 +103,80 @@ void main() {
     });
   });
 
+  group('SHTableController sort', () {
+    final rows = [
+      {'name': 'Sara', 'price': '200'},
+      {'name': 'ali', 'price': '1000'},
+      {'name': 'Badr', 'price': '30'},
+    ];
+
+    test('starts unsorted and applySort passes rows through', () {
+      final c = SHTableController();
+      expect(c.hasSort, isFalse);
+      expect(c.applySort(rows), same(rows));
+    });
+
+    test('sorts text case-insensitively, ascending then reversed', () {
+      final c = SHTableController();
+      c.sortBy('name');
+      expect(c.hasSort, isTrue);
+      expect(c.sortColumnId, 'name');
+      expect(c.sortAscending, isTrue);
+      expect(
+        c.applySort(rows).map((r) => r['name']),
+        ['ali', 'Badr', 'Sara'],
+      );
+
+      c.sortBy('name'); // same column again -> reverse
+      expect(c.sortAscending, isFalse);
+      expect(
+        c.applySort(rows).map((r) => r['name']),
+        ['Sara', 'Badr', 'ali'],
+      );
+    });
+
+    test('sorts numeric values numerically, not lexicographically', () {
+      final c = SHTableController();
+      c.sortBy('price');
+      expect(
+        c.applySort(rows).map((r) => r['price']),
+        ['30', '200', '1000'], // lexicographic would give 1000, 200, 30
+      );
+    });
+
+    test('explicit ascending wins over the toggle', () {
+      final c = SHTableController();
+      c.sortBy('name', ascending: false);
+      expect(c.sortAscending, isFalse);
+      c.sortBy('name', ascending: false); // same column, still forced
+      expect(c.sortAscending, isFalse);
+    });
+
+    test('sortBy resets page and clears selection; clearSort unsorts', () {
+      final c = SHTableController();
+      c.setTotalPages(3);
+      c.goToPage(2);
+      c.selectAll(3);
+
+      c.sortBy('name');
+      expect(c.currentPage, 1);
+      expect(c.hasSelection, isFalse);
+
+      c.clearSort();
+      expect(c.hasSort, isFalse);
+      expect(c.applySort(rows), same(rows));
+    });
+
+    test('switching to another column starts ascending again', () {
+      final c = SHTableController();
+      c.sortBy('name');
+      c.sortBy('name'); // now descending
+      expect(c.sortAscending, isFalse);
+      c.sortBy('price'); // new column -> ascending
+      expect(c.sortAscending, isTrue);
+    });
+  });
+
   group('SHTableController selection', () {
     test('select, deselect and toggle', () {
       final c = SHTableController();

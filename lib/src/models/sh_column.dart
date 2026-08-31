@@ -25,6 +25,13 @@ class SHColumn {
   /// When `true` the column is excluded from layout and rendering.
   final bool hidden;
 
+  /// Whether tapping this column's header sorts the table by it.
+  ///
+  /// Tapping the header of a sortable column sorts ascending; tapping the
+  /// same header again reverses the direction. Values that parse as numbers
+  /// are compared numerically, everything else case-insensitively as text.
+  final bool sortable;
+
   /// Relative width of the column. The actual pixel width is
   /// `tableWidth * weight / sumOfWeights`.
   final double weight;
@@ -37,6 +44,7 @@ class SHColumn {
     this.priceFormat = false,
     this.countFormat = false,
     this.hidden = false,
+    this.sortable = false,
   }) : assert(weight > 0, 'weight must be greater than 0');
 
   /// Returns a copy of this column with the given fields replaced.
@@ -47,6 +55,7 @@ class SHColumn {
     bool? priceFormat,
     bool? countFormat,
     bool? hidden,
+    bool? sortable,
     double? weight,
   }) {
     return SHColumn(
@@ -56,6 +65,7 @@ class SHColumn {
       priceFormat: priceFormat ?? this.priceFormat,
       countFormat: countFormat ?? this.countFormat,
       hidden: hidden ?? this.hidden,
+      sortable: sortable ?? this.sortable,
       weight: weight ?? this.weight,
     );
   }
@@ -71,6 +81,7 @@ class SHColumn {
           priceFormat == other.priceFormat &&
           countFormat == other.countFormat &&
           hidden == other.hidden &&
+          sortable == other.sortable &&
           weight == other.weight;
 
   @override
@@ -81,6 +92,7 @@ class SHColumn {
         priceFormat,
         countFormat,
         hidden,
+        sortable,
         weight,
       );
 }

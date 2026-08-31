@@ -177,6 +177,68 @@ void main() {
     expect(controller.hasSelection, isFalse);
   });
 
+  testWidgets('tapping a sortable header sorts, tapping again reverses',
+      (tester) async {
+    const sortableColumns = [
+      SHColumn(id: 'name', title: 'Name', weight: 3, sortable: true),
+      SHColumn(
+        id: 'price',
+        title: 'Price',
+        weight: 2,
+        sortable: true,
+        priceFormat: true,
+      ),
+    ];
+    final rows = [
+      {'name': 'Charlie', 'price': '200'},
+      {'name': 'alpha', 'price': '1000'},
+      {'name': 'Bravo', 'price': '30'},
+    ];
+    final controller = SHTableController();
+
+    await tester.pumpWidget(
+      _wrap(
+        SHTable(
+          controller: controller,
+          columns: sortableColumns,
+          rows: rows,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // With selectable and hasIndex on, user cells start at index 2.
+    List<String> columnValues(int cellIndex) {
+      final table = tester.widget<DataTable>(find.byType(DataTable));
+      return table.rows
+          .map(
+            (r) =>
+                ((r.cells[cellIndex].child as SizedBox).child as SelectableText)
+                    .data!,
+          )
+          .toList();
+    }
+
+    expect(columnValues(2), ['Charlie', 'alpha', 'Bravo']); // original order
+
+    await tester.tap(find.text('Name'));
+    await tester.pumpAndSettle();
+    expect(controller.sortColumnId, 'name');
+    expect(controller.sortAscending, isTrue);
+    expect(columnValues(2), ['alpha', 'Bravo', 'Charlie']); // case-insensitive
+
+    await tester.tap(find.text('Name'));
+    await tester.pumpAndSettle();
+    expect(controller.sortAscending, isFalse); // reversed
+    expect(columnValues(2), ['Charlie', 'Bravo', 'alpha']);
+
+    await tester.tap(find.text('Price'));
+    await tester.pumpAndSettle();
+    expect(controller.sortColumnId, 'price');
+    expect(controller.sortAscending, isTrue); // new column restarts ascending
+    expect(columnValues(3), ['30', '200', '1,000']); // numeric, not lexicographic
+  });
+
   testWidgets('pagination: false renders every row, not just maxPageItems',
       (tester) async {
     // Regression test: rows used to be sliced to maxPageItems even with

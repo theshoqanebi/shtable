@@ -17,6 +17,8 @@ import 'widgets/sh_table_tabs.dart';
 /// * weighted column widths that fill the available width,
 /// * optional client-side pagination with a windowed page bar, or your own
 ///   pagination UI via [paginationBuilder],
+/// * header-tap sorting on columns marked [SHColumn.sortable] (tap again to
+///   reverse), driven by [SHTableController.sortBy],
 /// * price/count value formatting per column,
 /// * full theming via [SHTableTheme] and a configurable [direction],
 /// * an optional [decoration] for a border, background or shadow around the
@@ -192,7 +194,21 @@ class _SHTableState extends State<SHTable> {
   int get _lastPage => _controller.totalPages;
 
   List<Map<String, String>> get _filteredRows =>
-      _controller.applySearch(widget.rows);
+      _controller.applySort(_controller.applySearch(widget.rows));
+
+  /// Index of the sorted column within the built [DataTable] columns
+  /// (checkbox and index columns included), or `null` when unsorted or the
+  /// sorted column is hidden/gone.
+  int? get _sortColumnIndex {
+    if (!_controller.hasSort) return null;
+    final visible = widget.columns.where((c) => !c.hidden).toList();
+    final index = visible.indexWhere((c) => c.id == _controller.sortColumnId);
+    if (index == -1) return null;
+    var offset = 0;
+    if (widget.selectable) offset += 1;
+    if (widget.hasIndex) offset += 1;
+    return offset + index;
+  }
 
   int get _pageStart =>
       widget.pagination ? (_currentPage - 1) * widget.maxPageItems : 0;
@@ -331,6 +347,8 @@ class _SHTableState extends State<SHTable> {
           dataRowMinHeight: theme.dataRowMinHeight,
           dataRowMaxHeight: double.infinity,
           dividerThickness: theme.dividerThickness,
+          sortColumnIndex: _sortColumnIndex,
+          sortAscending: _controller.sortAscending,
           headingRowColor: WidgetStateProperty.resolveWith<Color?>(
             (states) => theme.headingRowColor,
           ),
@@ -344,6 +362,8 @@ class _SHTableState extends State<SHTable> {
             tableWidth: usableWidth,
             theme: theme,
             onCheckAll: _checkAllItems,
+            onSort: (colId, ascending) =>
+                _controller.sortBy(colId, ascending: ascending),
           ).build(),
           rows: SHTableRowBuilder(
             startIndex: _pageStart,

@@ -19,6 +19,10 @@ class SHTableColumnBuilder {
   final SHTableTheme theme;
   final ValueChanged<bool?> onCheckAll;
 
+  /// Called with the column id and the proposed direction when a sortable
+  /// column's header is tapped. When `null`, headers are not tappable.
+  final void Function(String colId, bool ascending)? onSort;
+
   const SHTableColumnBuilder({
     required this.userColumns,
     required this.hasIndexCol,
@@ -29,6 +33,7 @@ class SHTableColumnBuilder {
     required this.tableWidth,
     required this.theme,
     required this.onCheckAll,
+    this.onSort,
   });
 
   /// Builds the ordered column list: optional select column, optional index
@@ -80,8 +85,12 @@ class SHTableColumnBuilder {
 
   DataColumn _dataColumn(SHColumn column) {
     final width = tableWidth * (column.weight / totalWeight);
+    final sortCallback = onSort;
     return DataColumn(
       numeric: column.isNumeric,
+      onSort: column.sortable && sortCallback != null
+          ? (columnIndex, ascending) => sortCallback(column.id, ascending)
+          : null,
       label: SizedBox(
         width: width,
         child: Text(
