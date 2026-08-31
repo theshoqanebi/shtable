@@ -55,6 +55,9 @@ class SHTable extends StatefulWidget {
   final bool selectable;
 
   /// Whether to paginate the rows and show the page bar.
+  ///
+  /// When `false`, every (filtered) row is rendered and [maxPageItems] is
+  /// ignored; [SHTableController.totalPages] stays at 1.
   final bool pagination;
 
   /// When paginating, pad the last page with blank rows so every page has the
@@ -64,7 +67,8 @@ class SHTable extends StatefulWidget {
   /// Header label for the index column.
   final String indexLabel;
 
-  /// Maximum number of rows shown per page.
+  /// Maximum number of rows shown per page. Ignored when [pagination] is
+  /// `false` (all rows are rendered).
   final int maxPageItems;
 
   /// Horizontal gap between columns (passed to [DataTable.columnSpacing]).
@@ -190,14 +194,16 @@ class _SHTableState extends State<SHTable> {
   List<Map<String, String>> get _filteredRows =>
       _controller.applySearch(widget.rows);
 
-  int get _pageStart => (_currentPage - 1) * widget.maxPageItems;
+  int get _pageStart =>
+      widget.pagination ? (_currentPage - 1) * widget.maxPageItems : 0;
 
   List<Map<String, String>> get _visibleRows {
     final filtered = _filteredRows;
+    if (!widget.pagination) return [...filtered];
     final start = _pageStart.clamp(0, filtered.length);
     final end = (start + widget.maxPageItems).clamp(0, filtered.length);
     final pageRows = filtered.sublist(start, end);
-    if (widget.pagination && widget.fillEmpty) {
+    if (widget.fillEmpty) {
       final padding = widget.maxPageItems - pageRows.length;
       return [...pageRows, ...List.generate(padding, (_) => <String, String>{})];
     }
@@ -205,6 +211,7 @@ class _SHTableState extends State<SHTable> {
   }
 
   List<bool> get _visibleChecks {
+    if (!widget.pagination) return List.of(_checkStatus);
     final start = _pageStart.clamp(0, _checkStatus.length);
     final end = (start + widget.maxPageItems).clamp(0, _checkStatus.length);
     return _checkStatus.sublist(start, end);
@@ -227,6 +234,9 @@ class _SHTableState extends State<SHTable> {
     }
     if (oldWidget.rows.length != widget.rows.length) {
       _resetChecks();
+      _updateTotalPages();
+    } else if (oldWidget.pagination != widget.pagination ||
+        oldWidget.maxPageItems != widget.maxPageItems) {
       _updateTotalPages();
     }
   }
@@ -251,6 +261,12 @@ class _SHTableState extends State<SHTable> {
   }
 
   void _updateTotalPages() {
+    if (!widget.pagination) {
+      // All rows are shown on a single "page"; this also clamps any stale
+      // currentPage back to 1.
+      _controller.setTotalPages(1);
+      return;
+    }
     final total = (_filteredRows.length / widget.maxPageItems).ceil();
     _controller.setTotalPages(total < 1 ? 1 : total);
   }

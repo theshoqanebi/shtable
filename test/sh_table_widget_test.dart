@@ -177,6 +177,32 @@ void main() {
     expect(controller.hasSelection, isFalse);
   });
 
+  testWidgets('pagination: false renders every row, not just maxPageItems',
+      (tester) async {
+    // Regression test: rows used to be sliced to maxPageItems even with
+    // pagination off, silently hiding the rest with no page bar to reach
+    // them.
+    final controller = SHTableController();
+    await tester.pumpWidget(
+      _wrap(
+        SHTable(
+          controller: controller,
+          columns: _columns,
+          rows: _rows(15),
+          pagination: false,
+          maxPageItems: 10,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dataTable = tester.widget<DataTable>(find.byType(DataTable));
+    expect(dataTable.rows.length, 15); // no slicing, no padding rows
+    expect(find.text('Item 0'), findsOneWidget);
+    expect(find.text('Item 14'), findsOneWidget);
+    expect(controller.totalPages, 1);
+  });
+
   testWidgets('pagination computes total pages and navigates', (tester) async {
     final controller = SHTableController();
     await tester.pumpWidget(
