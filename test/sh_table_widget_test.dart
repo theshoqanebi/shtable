@@ -133,6 +133,50 @@ void main() {
     expect(controller.currentPage, 2);
   });
 
+  testWidgets('paginationBuilder replaces the built-in bar and drives paging',
+      (tester) async {
+    final controller = SHTableController();
+    await tester.pumpWidget(
+      _wrap(
+        SHTable(
+          controller: controller,
+          columns: _columns,
+          rows: _rows(15),
+          pagination: true,
+          maxPageItems: 10,
+          paginationBuilder: (context) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                key: const Key('custom-prev'),
+                icon: const Icon(Icons.chevron_left),
+                onPressed:
+                    controller.hasPreviousPage ? controller.previousPage : null,
+              ),
+              Text('page ${controller.currentPage}/${controller.totalPages}'),
+              IconButton(
+                key: const Key('custom-next'),
+                icon: const Icon(Icons.chevron_right),
+                onPressed: controller.hasNextPage ? controller.nextPage : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The built-in page-tab widget never gets built.
+    expect(find.byType(SHTableTab), findsNothing);
+    expect(find.text('page 1/2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('custom-next')));
+    await tester.pumpAndSettle();
+
+    expect(controller.currentPage, 2);
+    expect(find.text('page 2/2'), findsOneWidget);
+  });
+
   testWidgets('search narrows the visible rows via controller',
       (tester) async {
     final controller = SHTableController();

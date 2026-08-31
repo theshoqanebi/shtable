@@ -15,7 +15,8 @@ import 'widgets/sh_table_tabs.dart';
 /// * an optional leading checkbox column with select-all / per-row selection,
 /// * an optional 1-based index column,
 /// * weighted column widths that fill the available width,
-/// * optional client-side pagination with a windowed page bar,
+/// * optional client-side pagination with a windowed page bar, or your own
+///   pagination UI via [paginationBuilder],
 /// * price/count value formatting per column,
 /// * full theming via [SHTableTheme] and a configurable [direction].
 ///
@@ -82,6 +83,45 @@ class SHTable extends StatefulWidget {
   /// Number of page tabs visible in the pagination window.
   final int paginationWindowSize;
 
+  /// Build your own pagination UI instead of the built-in page bar.
+  ///
+  /// When set, this replaces [SHTableTabs] in the footer -- [theme],
+  /// [paginationLabels] and [paginationWindowSize] are then ignored. Rows are
+  /// still paginated by [controller] and [maxPageItems] exactly as with the
+  /// built-in bar; drive your UI with [controller] directly (it's the same
+  /// instance you passed to [SHTable], so just close over it):
+  ///
+  /// ```dart
+  /// SHTable(
+  ///   controller: controller,
+  ///   columns: columns,
+  ///   rows: rows,
+  ///   pagination: true,
+  ///   paginationBuilder: (context) => Row(
+  ///     mainAxisAlignment: MainAxisAlignment.center,
+  ///     children: [
+  ///       IconButton(
+  ///         icon: const Icon(Icons.chevron_left),
+  ///         onPressed: controller.hasPreviousPage
+  ///             ? controller.previousPage
+  ///             : null,
+  ///       ),
+  ///       Text('${controller.currentPage} / ${controller.totalPages}'),
+  ///       IconButton(
+  ///         icon: const Icon(Icons.chevron_right),
+  ///         onPressed: controller.hasNextPage ? controller.nextPage : null,
+  ///       ),
+  ///     ],
+  ///   ),
+  /// )
+  /// ```
+  ///
+  /// [SHTable] already listens to [controller] and rebuilds (and so calls
+  /// this builder again) whenever it changes, so there's no need to wrap it
+  /// in your own listener. [pagination] still controls whether the footer
+  /// (built-in or custom) renders at all.
+  final WidgetBuilder? paginationBuilder;
+
   /// Whether to wrap the table in an [Expanded]. Set to `false` when not
   /// placing the table directly inside a [Column]/[Row]/[Flex].
   final bool expanded;
@@ -103,6 +143,7 @@ class SHTable extends StatefulWidget {
     this.direction = TextDirection.ltr,
     this.paginationLabels = const SHTablePaginationLabels(),
     this.paginationWindowSize = 5,
+    this.paginationBuilder,
     this.expanded = true,
   }) : assert(maxPageItems > 0, 'maxPageItems must be greater than 0');
 
@@ -222,7 +263,8 @@ class _SHTableState extends State<SHTable> {
                 return _buildTable(usableWidth < 0 ? 0 : usableWidth);
               },
             ),
-            if (widget.pagination) _buildPaginationBar(),
+            if (widget.pagination)
+              widget.paginationBuilder?.call(context) ?? _buildPaginationBar(),
           ],
         ),
       ),
