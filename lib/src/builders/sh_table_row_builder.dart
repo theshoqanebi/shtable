@@ -49,7 +49,7 @@ class SHTableRowBuilder {
   double get _unitWidth => tableWidth * (1.0 / totalWeight);
 
   DataRow _row(int index, Map<String, String> rowData) {
-    if (rowData.isEmpty) return _emptyRow();
+    if (rowData.isEmpty) return _emptyRow(startIndex + index);
 
     final isChecked = index < checkedList.length && checkedList[index];
     final cells = <DataCell>[];
@@ -71,9 +71,21 @@ class SHTableRowBuilder {
     return DataRow(
       cells: cells,
       color: WidgetStateProperty.resolveWith<Color?>(
-        (states) => isChecked ? theme.selectedRowColor : theme.rowColor,
+        (states) => _rowColor(startIndex + index, isChecked),
       ),
     );
+  }
+
+  /// The background color for the row at [globalIndex] (0-based, across the
+  /// full filtered row set). Selected rows always use
+  /// [SHTableTheme.selectedRowColor], regardless of [SHTableTheme.rowColors].
+  Color _rowColor(int globalIndex, bool isChecked) {
+    if (isChecked) return theme.selectedRowColor;
+    final colors = theme.rowColors;
+    if (colors != null && colors.isNotEmpty) {
+      return colors[globalIndex % colors.length];
+    }
+    return theme.rowColor;
   }
 
   String? _formatValue(SHColumn col, String? raw) {
@@ -90,7 +102,7 @@ class SHTableRowBuilder {
     return raw;
   }
 
-  DataRow _emptyRow() {
+  DataRow _emptyRow(int globalIndex) {
     final cells = <DataCell>[];
     if (hasSelectionCol) cells.add(_emptyCell());
     if (hasIndexCol) cells.add(_emptyCell());
@@ -100,7 +112,7 @@ class SHTableRowBuilder {
     return DataRow(
       cells: cells,
       color: WidgetStateProperty.resolveWith<Color?>(
-        (states) => theme.rowColor,
+        (states) => _rowColor(globalIndex, false),
       ),
     );
   }

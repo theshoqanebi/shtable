@@ -70,6 +70,41 @@ void main() {
     expect(find.text('1'), findsWidgets);
   });
 
+  testWidgets(
+      'theme.rowColors cycles per row and selected rows stay selectedRowColor',
+      (tester) async {
+    final controller = SHTableController();
+    const colors = [Color(0xFFFFFFFF), Color(0xFFEEEEEE), Color(0xFFDDDDDD)];
+    await tester.pumpWidget(
+      _wrap(
+        SHTable(
+          controller: controller,
+          columns: _columns,
+          rows: _rows(5),
+          theme: SHTableTheme.light.copyWith(rowColors: colors),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Color? rowColorAt(int rowIndex) {
+      final dataTable = tester.widget<DataTable>(find.byType(DataTable));
+      return dataTable.rows[rowIndex].color?.resolve(<WidgetState>{});
+    }
+
+    expect(rowColorAt(0), colors[0]);
+    expect(rowColorAt(1), colors[1]);
+    expect(rowColorAt(2), colors[2]);
+    expect(rowColorAt(3), colors[0]); // cycles back around
+    expect(rowColorAt(4), colors[1]);
+
+    // Select row 0 (checkbox 0 is the header select-all).
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pumpAndSettle();
+
+    expect(rowColorAt(0), SHTableTheme.light.selectedRowColor);
+  });
+
   testWidgets('decoration wraps the table and still renders content',
       (tester) async {
     final controller = SHTableController();

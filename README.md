@@ -24,8 +24,9 @@ selection, search and the current page can be shared with the rest of your UI.
 - Value formatting per column: thousands separators (`priceFormat`) and
   trailing-`.0` trimming (`countFormat`).
 - Full theming via `SHTableTheme` (colors, font, radius, sizes) with `light`
-  and `dark` presets, plus an optional `decoration` (border, background,
-  shadow) painted around the table.
+  and `dark` presets, an optional `rowColors` list for zebra/alternating row
+  backgrounds, and an optional `decoration` (border, background, shadow)
+  painted around the table.
 - Configurable `TextDirection` and localizable pagination labels
   (`SHTablePaginationLabels`, with an `arabic` preset).
 
@@ -129,6 +130,24 @@ SHTable(
 
 `SHTableTheme.light` and `SHTableTheme.dark` are provided as starting points;
 use `copyWith` to override individual values.
+
+Pass `theme.rowColors` for zebra/alternating row backgrounds (or any
+repeating N-color pattern) instead of a single flat `rowColor`. Rows cycle
+through the list by their position across the full (filtered) row set, so
+the pattern stays continuous across page boundaries. Selected rows are
+unaffected — they always use `selectedRowColor`, exactly as without
+`rowColors`:
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  theme: SHTableTheme.light.copyWith(
+    rowColors: [Colors.white, Colors.grey.shade100],
+  ),
+);
+```
 
 Pass `decoration` for a border, background or shadow around the table itself
 (independent of `theme`, which colors the heading/rows/checkboxes):

@@ -18,7 +18,24 @@ class SHTableTheme {
   final Color selectedRowColor;
 
   /// Background color of an unselected data row.
+  ///
+  /// Ignored for a given row when [rowColors] is set (non-null and
+  /// non-empty).
   final Color rowColor;
+
+  /// Optional list of colors cycled through for unselected row backgrounds
+  /// -- e.g. `[Colors.white, Colors.grey.shade100]` for even/odd zebra
+  /// striping, or any longer list for a repeating N-color pattern.
+  ///
+  /// Each row picks `rowColors[globalIndex % rowColors.length]`, where
+  /// `globalIndex` is the row's 0-based position across the full (filtered)
+  /// row set, not just the visible page -- so the pattern stays continuous
+  /// across page boundaries. When `null` or empty, every unselected row uses
+  /// the plain [rowColor] instead.
+  ///
+  /// Selected (checked) rows are unaffected: they always use
+  /// [selectedRowColor], exactly as when [rowColors] isn't set.
+  final List<Color>? rowColors;
 
   /// Text color inside a selected row.
   final Color selectedTextColor;
@@ -82,6 +99,7 @@ class SHTableTheme {
     this.headingTextColor = Colors.white,
     this.selectedRowColor = const Color(0xFF0078D7),
     this.rowColor = Colors.white,
+    this.rowColors,
     this.selectedTextColor = Colors.white,
     this.rowTextColor = Colors.black,
     this.checkboxFillColor = Colors.white,
@@ -132,6 +150,7 @@ class SHTableTheme {
     Color? headingTextColor,
     Color? selectedRowColor,
     Color? rowColor,
+    List<Color>? rowColors,
     Color? selectedTextColor,
     Color? rowTextColor,
     Color? checkboxFillColor,
@@ -157,6 +176,7 @@ class SHTableTheme {
       headingTextColor: headingTextColor ?? this.headingTextColor,
       selectedRowColor: selectedRowColor ?? this.selectedRowColor,
       rowColor: rowColor ?? this.rowColor,
+      rowColors: rowColors ?? this.rowColors,
       selectedTextColor: selectedTextColor ?? this.selectedTextColor,
       rowTextColor: rowTextColor ?? this.rowTextColor,
       checkboxFillColor: checkboxFillColor ?? this.checkboxFillColor,
