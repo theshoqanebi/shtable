@@ -24,7 +24,8 @@ selection, search and the current page can be shared with the rest of your UI.
 - Value formatting per column: thousands separators (`priceFormat`) and
   trailing-`.0` trimming (`countFormat`).
 - Full theming via `SHTableTheme` (colors, font, radius, sizes) with `light`
-  and `dark` presets.
+  and `dark` presets, plus an optional `decoration` (border, background,
+  shadow) painted around the table.
 - Configurable `TextDirection` and localizable pagination labels
   (`SHTablePaginationLabels`, with an `arabic` preset).
 
@@ -128,6 +129,26 @@ SHTable(
 
 `SHTableTheme.light` and `SHTableTheme.dark` are provided as starting points;
 use `copyWith` to override individual values.
+
+Pass `decoration` for a border, background or shadow around the table itself
+(independent of `theme`, which colors the heading/rows/checkboxes):
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  decoration: BoxDecoration(
+    border: Border.all(color: Colors.grey.shade300),
+    borderRadius: BorderRadius.circular(8),
+    boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black26)],
+  ),
+);
+```
+
+Any border width in `decoration` is accounted for automatically when sizing
+columns. For rounded corners to line up with the clipped heading/row
+backgrounds, give `decoration` a `borderRadius` matching `theme.borderRadius`.
 
 ## Custom pagination UI
 

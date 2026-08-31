@@ -70,6 +70,38 @@ void main() {
     expect(find.text('1'), findsWidgets);
   });
 
+  testWidgets('decoration wraps the table and still renders content',
+      (tester) async {
+    final controller = SHTableController();
+    const decoration = BoxDecoration(
+      border: Border.fromBorderSide(BorderSide(color: Colors.red, width: 3)),
+      borderRadius: BorderRadius.all(Radius.circular(4)),
+    );
+
+    await tester.pumpWidget(
+      _wrap(
+        SHTable(
+          controller: controller,
+          columns: _columns,
+          rows: _rows(3),
+          decoration: decoration,
+        ),
+      ),
+    );
+
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Container && widget.decoration == decoration,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Name'), findsOneWidget);
+    expect(find.text('Item 0'), findsOneWidget);
+    // The border narrows the space available to the table; it must be
+    // accounted for rather than laid out against the table's own width.
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('select-all checks every row and updates controller',
       (tester) async {
     final controller = SHTableController();

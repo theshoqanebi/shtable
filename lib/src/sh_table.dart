@@ -18,7 +18,9 @@ import 'widgets/sh_table_tabs.dart';
 /// * optional client-side pagination with a windowed page bar, or your own
 ///   pagination UI via [paginationBuilder],
 /// * price/count value formatting per column,
-/// * full theming via [SHTableTheme] and a configurable [direction].
+/// * full theming via [SHTableTheme] and a configurable [direction],
+/// * an optional [decoration] for a border, background or shadow around the
+///   table.
 ///
 /// State (current page, search and selection) lives in an [SHTableController]
 /// so it can be shared with surrounding widgets (search fields, bulk actions).
@@ -73,6 +75,30 @@ class SHTable extends StatefulWidget {
 
   /// Visual theme. Defaults to [SHTableTheme.light].
   final SHTableTheme theme;
+
+  /// Optional decoration (border, background color, gradient, box shadow,
+  /// ...) painted around the table.
+  ///
+  /// Wraps just the table area, not the pagination footer. Any border width
+  /// in [decoration] is automatically accounted for when sizing columns, so
+  /// the table never overflows:
+  ///
+  /// ```dart
+  /// SHTable(
+  ///   controller: controller,
+  ///   columns: columns,
+  ///   rows: rows,
+  ///   decoration: BoxDecoration(
+  ///     border: Border.all(color: Colors.grey.shade300),
+  ///     borderRadius: BorderRadius.circular(8),
+  ///   ),
+  /// )
+  /// ```
+  ///
+  /// For rounded corners to line up with [SHTableTheme.borderRadius] (which
+  /// clips the heading/row backgrounds), give [decoration] a matching
+  /// [BoxDecoration.borderRadius].
+  final BoxDecoration? decoration;
 
   /// Layout direction of the table and pagination bar.
   final TextDirection direction;
@@ -140,6 +166,7 @@ class SHTable extends StatefulWidget {
     this.columnSpacing = 12,
     this.horizontalMargin = 12,
     this.theme = SHTableTheme.light,
+    this.decoration,
     this.direction = TextDirection.ltr,
     this.paginationLabels = const SHTablePaginationLabels(),
     this.paginationWindowSize = 5,
@@ -255,13 +282,16 @@ class _SHTableState extends State<SHTable> {
       child: SingleChildScrollView(
         child: Column(
           children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final usableWidth = constraints.maxWidth -
-                    (widget.horizontalMargin * 2) -
-                    (widget.columnSpacing * (_visibleColumnCount - 1));
-                return _buildTable(usableWidth < 0 ? 0 : usableWidth);
-              },
+            Container(
+              decoration: widget.decoration,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final usableWidth = constraints.maxWidth -
+                      (widget.horizontalMargin * 2) -
+                      (widget.columnSpacing * (_visibleColumnCount - 1));
+                  return _buildTable(usableWidth < 0 ? 0 : usableWidth);
+                },
+              ),
             ),
             if (widget.pagination)
               widget.paginationBuilder?.call(context) ?? _buildPaginationBar(),
