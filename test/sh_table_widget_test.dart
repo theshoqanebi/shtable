@@ -178,6 +178,74 @@ void main() {
     expect(controller.hasSelection, isFalse);
   });
 
+  testWidgets('onRowTap fires with global index and row, hover highlights',
+      (tester) async {
+    final controller = SHTableController();
+    final tappedIndexes = <int>[];
+    final tappedRows = <Map<String, String>>[];
+
+    await tester.pumpWidget(
+      _wrap(
+        SHTable(
+          controller: controller,
+          columns: _columns,
+          rows: _rows(15),
+          pagination: true,
+          maxPageItems: 10,
+          onRowTap: (index, row) {
+            tappedIndexes.add(index);
+            tappedRows.add(row);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Item 2'));
+    await tester.pumpAndSettle();
+    expect(tappedIndexes, [2]);
+    expect(tappedRows.single['name'], 'Item 2');
+
+    // Indexes stay global on later pages.
+    controller.nextPage();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Item 12'));
+    await tester.pumpAndSettle();
+    expect(tappedIndexes.last, 12);
+    expect(tappedRows.last['name'], 'Item 12');
+
+    // Hovered unselected rows resolve to hoverRowColor; without hover they
+    // keep the plain row color.
+    final table = tester.widget<DataTable>(find.byType(DataTable));
+    expect(
+      table.rows.first.color?.resolve({WidgetState.hovered}),
+      SHTableTheme.light.hoverRowColor,
+    );
+    expect(
+      table.rows.first.color?.resolve(<WidgetState>{}),
+      SHTableTheme.light.rowColor,
+    );
+  });
+
+  testWidgets('rows are not tappable without onRowTap', (tester) async {
+    final controller = SHTableController();
+    await tester.pumpWidget(
+      _wrap(
+        SHTable(
+          controller: controller,
+          columns: _columns,
+          rows: _rows(3),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final table = tester.widget<DataTable>(find.byType(DataTable));
+    expect(table.rows.first.onSelectChanged, isNull);
+    // Cells stay selectable text when rows are not tappable.
+    expect(find.byType(SelectableText), findsWidgets);
+  });
+
   testWidgets('isLoading shows shimmer placeholder rows instead of data',
       (tester) async {
     final controller = SHTableController();

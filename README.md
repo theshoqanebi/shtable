@@ -32,6 +32,8 @@ selection, search and the current page can be shared with the rest of your UI.
   painted around the table.
 - Shimmer loading state via `isLoading` — themeable placeholder rows while
   data is being fetched.
+- Tappable rows via `onRowTap` with hover highlighting
+  (`theme.hoverRowColor`).
 - Configurable `TextDirection` and localizable pagination labels
   (`SHTablePaginationLabels`, with an `arabic` preset).
 
@@ -116,6 +118,27 @@ SHTable(
   selectable: false,
 );
 ```
+
+## Row taps and hover
+
+Pass `onRowTap` to make rows tappable — the callback receives the row's
+global index (the same indexing selection uses) and the row map itself, and
+rows highlight with `theme.hoverRowColor` while the pointer hovers over them
+(selected rows keep `selectedRowColor`):
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  onRowTap: (index, row) => openDetails(row),
+);
+```
+
+Tapping a row does not change the selection — checkboxes remain the only
+selection UI. While `onRowTap` is set, cell text renders as plain
+(non-selectable) text so taps reach the row instead of the text-selection
+handles.
 
 ## Sorting
 

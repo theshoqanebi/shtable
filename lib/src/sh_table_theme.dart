@@ -37,6 +37,13 @@ class SHTableTheme {
   /// [selectedRowColor], exactly as when [rowColors] isn't set.
   final List<Color>? rowColors;
 
+  /// Background color of an unselected row while the pointer hovers over it.
+  ///
+  /// Only takes effect when the row is interactive, i.e. when
+  /// `SHTable.onRowTap` is set. Selected (checked) rows keep
+  /// [selectedRowColor] even while hovered.
+  final Color hoverRowColor;
+
   /// Text color inside a selected row.
   final Color selectedTextColor;
 
@@ -107,6 +114,7 @@ class SHTableTheme {
     this.selectedRowColor = const Color(0xFF0078D7),
     this.rowColor = Colors.white,
     this.rowColors,
+    this.hoverRowColor = const Color(0xFFE8F0F7),
     this.selectedTextColor = Colors.white,
     this.rowTextColor = Colors.black,
     this.checkboxFillColor = Colors.white,
@@ -139,6 +147,7 @@ class SHTableTheme {
     headingTextColor: Colors.white,
     selectedRowColor: Color(0xFF0A84FF),
     rowColor: Color(0xFF2A2A2A),
+    hoverRowColor: Color(0xFF3A3A3A),
     selectedTextColor: Colors.white,
     rowTextColor: Colors.white,
     checkboxFillColor: Color(0xFF2A2A2A),
@@ -162,6 +171,7 @@ class SHTableTheme {
     Color? selectedRowColor,
     Color? rowColor,
     List<Color>? rowColors,
+    Color? hoverRowColor,
     Color? selectedTextColor,
     Color? rowTextColor,
     Color? checkboxFillColor,
@@ -190,6 +200,7 @@ class SHTableTheme {
       selectedRowColor: selectedRowColor ?? this.selectedRowColor,
       rowColor: rowColor ?? this.rowColor,
       rowColors: rowColors ?? this.rowColors,
+      hoverRowColor: hoverRowColor ?? this.hoverRowColor,
       selectedTextColor: selectedTextColor ?? this.selectedTextColor,
       rowTextColor: rowTextColor ?? this.rowTextColor,
       checkboxFillColor: checkboxFillColor ?? this.checkboxFillColor,

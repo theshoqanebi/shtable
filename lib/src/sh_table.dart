@@ -24,7 +24,8 @@ import 'widgets/sh_table_tabs.dart';
 /// * full theming via [SHTableTheme] and a configurable [direction],
 /// * an optional [decoration] for a border, background or shadow around the
 ///   table,
-/// * a shimmer loading state via [isLoading].
+/// * a shimmer loading state via [isLoading],
+/// * tappable rows with hover highlighting via [onRowTap].
 ///
 /// State (current page, search and selection) lives in an [SHTableController]
 /// so it can be shared with surrounding widgets (search fields, bulk actions).
@@ -156,6 +157,30 @@ class SHTable extends StatefulWidget {
   /// (built-in or custom) renders at all.
   final WidgetBuilder? paginationBuilder;
 
+  /// Called when a data row is tapped, with the row's global index (0-based,
+  /// across the full filtered row set -- the same indexing used by
+  /// selection) and the row map itself.
+  ///
+  /// When set, rows become tappable and highlight with
+  /// [SHTableTheme.hoverRowColor] while the pointer hovers over them
+  /// (selected rows keep [SHTableTheme.selectedRowColor]). Tapping a row
+  /// does not change the selection -- checkboxes remain the only selection
+  /// UI.
+  ///
+  /// While set, cell text renders as plain (non-selectable) [Text] instead
+  /// of [SelectableText], so taps reach the row rather than the
+  /// text-selection gesture handler.
+  ///
+  /// ```dart
+  /// SHTable(
+  ///   controller: controller,
+  ///   columns: columns,
+  ///   rows: rows,
+  ///   onRowTap: (index, row) => openDetails(row),
+  /// )
+  /// ```
+  final void Function(int index, Map<String, String> row)? onRowTap;
+
   /// Whether the table is in a loading state.
   ///
   /// While `true`, data rows are replaced with shimmering placeholder bars
@@ -200,6 +225,7 @@ class SHTable extends StatefulWidget {
     this.paginationLabels = const SHTablePaginationLabels(),
     this.paginationWindowSize = 5,
     this.paginationBuilder,
+    this.onRowTap,
     this.isLoading = false,
     this.shimmerRowCount,
     this.expanded = true,
@@ -376,6 +402,9 @@ class _SHTableState extends State<SHTable> {
           dataRowMinHeight: theme.dataRowMinHeight,
           dataRowMaxHeight: double.infinity,
           dividerThickness: theme.dividerThickness,
+          // Rows use onSelectChanged for taps; without this DataTable would
+          // add its own leading checkbox column next to ours.
+          showCheckboxColumn: false,
           sortColumnIndex: _sortColumnIndex,
           sortAscending: _controller.sortAscending,
           headingRowColor: WidgetStateProperty.resolveWith<Color?>(
@@ -409,6 +438,7 @@ class _SHTableState extends State<SHTable> {
                   hasSelectionCol: widget.selectable,
                   theme: theme,
                   onItemCheck: _singleItemCheck,
+                  onRowTap: widget.onRowTap,
                 ).build(),
         ),
       ),

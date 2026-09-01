@@ -22,6 +22,10 @@ class SHTableRowBuilder {
   final SHTableTheme theme;
   final void Function(bool?, int) onItemCheck;
 
+  /// Called with the global row index and the row map when a data row is
+  /// tapped. When `null`, rows are not tappable and never hover-highlight.
+  final void Function(int globalIndex, Map<String, String> row)? onRowTap;
+
   SHTableRowBuilder({
     required this.startIndex,
     required this.columns,
@@ -33,6 +37,7 @@ class SHTableRowBuilder {
     required this.hasSelectionCol,
     required this.theme,
     required this.onItemCheck,
+    this.onRowTap,
   });
 
   static final NumberFormat _priceFormat = NumberFormat('#,##0', 'en_US');
@@ -68,19 +73,30 @@ class SHTableRowBuilder {
       );
     }
 
+    final tap = onRowTap;
+    final globalIndex = startIndex + index;
     return DataRow(
+      onSelectChanged:
+          tap == null ? null : (_) => tap(globalIndex, rowData),
       cells: cells,
       color: WidgetStateProperty.resolveWith<Color?>(
-        (states) => _rowColor(startIndex + index, isChecked),
+        (states) => _rowColor(
+          globalIndex,
+          isChecked,
+          hovered: states.contains(WidgetState.hovered),
+        ),
       ),
     );
   }
 
   /// The background color for the row at [globalIndex] (0-based, across the
   /// full filtered row set). Selected rows always use
-  /// [SHTableTheme.selectedRowColor], regardless of [SHTableTheme.rowColors].
-  Color _rowColor(int globalIndex, bool isChecked) {
+  /// [SHTableTheme.selectedRowColor], regardless of [SHTableTheme.rowColors]
+  /// or hover; unselected rows show [SHTableTheme.hoverRowColor] while
+  /// [hovered].
+  Color _rowColor(int globalIndex, bool isChecked, {bool hovered = false}) {
     if (isChecked) return theme.selectedRowColor;
+    if (hovered) return theme.hoverRowColor;
     final colors = theme.rowColors;
     if (colors != null && colors.isNotEmpty) {
       return colors[globalIndex % colors.length];
@@ -146,15 +162,21 @@ class SHTableRowBuilder {
     required Color color,
     required double width,
   }) {
+    final style = TextStyle(color: color, fontFamily: theme.fontFamily);
     return DataCell(
       SizedBox(
         width: width,
-        child: SelectableText(
-          text ?? '',
-          showCursor: false,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: color, fontFamily: theme.fontFamily),
-        ),
+        // SelectableText competes with the row's tap detector in the gesture
+        // arena and wins, so tappable rows render plain Text instead --
+        // otherwise taps on cell text would never reach onRowTap.
+        child: onRowTap != null
+            ? Text(text ?? '', textAlign: TextAlign.center, style: style)
+            : SelectableText(
+                text ?? '',
+                showCursor: false,
+                textAlign: TextAlign.center,
+                style: style,
+              ),
       ),
     );
   }
