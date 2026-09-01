@@ -43,7 +43,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shtable: ^0.5.0
+  shtable: ^0.6.0
 ```
 
 Then import it:

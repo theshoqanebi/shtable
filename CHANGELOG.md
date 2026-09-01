@@ -1,3 +1,13 @@
+## 0.6.0
+
+- Add `SHTable.onRowTap`, called with the row's global index (the same
+  indexing selection uses) and the row map. Tappable rows highlight with
+  the new `SHTableTheme.hoverRowColor` while the pointer hovers over them;
+  selected rows keep `selectedRowColor`. Tapping a row does not change the
+  selection. While `onRowTap` is set, cell text renders as plain
+  (non-selectable) `Text` so taps reach the row instead of the
+  text-selection handles.
+
 ## 0.5.0
 
 - Add header-tap sorting: mark a column `sortable: true` and tapping its
