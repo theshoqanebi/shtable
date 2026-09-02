@@ -242,6 +242,19 @@ class SHTableController extends ChangeNotifier {
     }
   }
 
+  /// Selects the row at the global [index] and deselects every other row,
+  /// so at most one row is selected afterwards. This is what `SHTable` uses
+  /// when its `singleSelect` option is enabled.
+  void selectOnly(int index) {
+    if (_selectedIndexes.length == 1 && _selectedIndexes.first == index) {
+      return;
+    }
+    _selectedIndexes
+      ..clear()
+      ..add(index);
+    notifyListeners();
+  }
+
   /// Deselects the row at the global [index].
   void deselectItem(int index) {
     if (_selectedIndexes.remove(index)) notifyListeners();

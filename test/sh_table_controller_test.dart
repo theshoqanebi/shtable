@@ -203,6 +203,28 @@ void main() {
       expect(c.hasSelection, isFalse);
     });
 
+    test('selectOnly replaces the previous selection', () {
+      final c = SHTableController();
+      var notifications = 0;
+      c.addListener(() => notifications++);
+
+      c.selectItem(1);
+      c.selectItem(2);
+      expect(c.selectedCount, 2);
+
+      c.selectOnly(4);
+      expect(c.selectedIndexes, [4]);
+      expect(notifications, 3);
+
+      c.selectOnly(4); // already the only selection: no notification
+      expect(c.selectedIndexes, [4]);
+      expect(notifications, 3);
+
+      c.selectOnly(0);
+      expect(c.selectedIndexes, [0]);
+      expect(notifications, 4);
+    });
+
     test('selectedIndexes is unmodifiable', () {
       final c = SHTableController();
       c.selectItem(0);

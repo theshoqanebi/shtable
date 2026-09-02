@@ -19,6 +19,11 @@ class SHTableColumnBuilder {
   final SHTableTheme theme;
   final ValueChanged<bool?> onCheckAll;
 
+  /// Whether the selection column's header shows the select-all checkbox.
+  /// When `false` (single-select tables), the column is still reserved so
+  /// row checkboxes line up, but its header is left blank.
+  final bool showSelectAll;
+
   /// Called with the column id and the proposed direction when a sortable
   /// column's header is tapped. When `null`, headers are not tappable.
   final void Function(String colId, bool ascending)? onSort;
@@ -33,6 +38,7 @@ class SHTableColumnBuilder {
     required this.tableWidth,
     required this.theme,
     required this.onCheckAll,
+    this.showSelectAll = true,
     this.onSort,
   });
 
@@ -52,6 +58,9 @@ class SHTableColumnBuilder {
   double get _unitWidth => tableWidth * (1.0 / totalWeight);
 
   DataColumn _checkColumn() {
+    if (!showSelectAll) {
+      return DataColumn(label: SizedBox(width: _unitWidth));
+    }
     return DataColumn(
       label: SizedBox(
         width: _unitWidth,

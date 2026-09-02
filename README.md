@@ -15,7 +15,8 @@ selection, search and the current page can be shared with the rest of your UI.
 
 - Weighted columns — each column's width is `tableWidth * weight / totalWeight`.
 - Built-in selection — per-row checkboxes plus a header select-all; set
-  `selectable: false` to drop the checkbox column and disable selection.
+  `selectable: false` to drop the checkbox column and disable selection, or
+  `singleSelect: true` to allow only one selected row at a time.
 - Optional 1-based index column with a customizable header label.
 - Client-side pagination with a sliding page window, first/last shortcuts and
   ellipses; optionally pads short pages to a fixed height. Swap in your own
@@ -118,6 +119,24 @@ SHTable(
   selectable: false,
 );
 ```
+
+Pass `singleSelect: true` to allow only one selected row at a time. Checking
+a row automatically unchecks the previously selected one, and the header
+select-all checkbox is hidden:
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  singleSelect: true,
+);
+
+// The selected row's global index, if any.
+final selected = controller.selectedIndexes.firstOrNull;
+```
+
+`SHTableController.selectOnly(index)` does the same programmatically.
 
 ## Row taps and hover
 

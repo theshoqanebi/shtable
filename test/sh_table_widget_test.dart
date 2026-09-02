@@ -159,6 +159,41 @@ void main() {
     expect(controller.hasSelection, isTrue);
   });
 
+  testWidgets('singleSelect keeps only the last checked row selected',
+      (tester) async {
+    final controller = SHTableController();
+    await tester.pumpWidget(
+      _wrap(
+        SHTable(
+          controller: controller,
+          columns: _columns,
+          rows: _rows(5),
+          singleSelect: true,
+        ),
+      ),
+    );
+
+    // No header select-all in single-select mode: one checkbox per row.
+    expect(find.byType(Checkbox), findsNWidgets(5));
+
+    await tester.tap(find.byType(Checkbox).at(0));
+    await tester.pumpAndSettle();
+    expect(controller.selectedIndexes, [0]);
+
+    // Checking another row deselects the first one.
+    await tester.tap(find.byType(Checkbox).at(2));
+    await tester.pumpAndSettle();
+    expect(controller.selectedIndexes, [2]);
+    expect(tester.widget<Checkbox>(find.byType(Checkbox).at(0)).value, isFalse);
+    expect(tester.widget<Checkbox>(find.byType(Checkbox).at(2)).value, isTrue);
+
+    // Unchecking the selected row clears the selection.
+    await tester.tap(find.byType(Checkbox).at(2));
+    await tester.pumpAndSettle();
+    expect(controller.hasSelection, isFalse);
+    expect(tester.widget<Checkbox>(find.byType(Checkbox).at(2)).value, isFalse);
+  });
+
   testWidgets('selectable: false hides the checkbox column entirely',
       (tester) async {
     final controller = SHTableController();

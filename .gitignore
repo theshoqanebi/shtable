@@ -9,3 +9,6 @@ doc/api/
 *.iml
 .idea/
 .vscode/
+
+# Local AI assistant notes
+CLAUDE.md

@@ -25,7 +25,8 @@ import 'widgets/sh_table_tabs.dart';
 /// * an optional [decoration] for a border, background or shadow around the
 ///   table,
 /// * a shimmer loading state via [isLoading],
-/// * tappable rows with hover highlighting via [onRowTap].
+/// * tappable rows with hover highlighting via [onRowTap],
+/// * an optional single-selection mode via [singleSelect].
 ///
 /// State (current page, search and selection) lives in an [SHTableController]
 /// so it can be shared with surrounding widgets (search fields, bulk actions).
@@ -58,6 +59,14 @@ class SHTable extends StatefulWidget {
   /// When `false`, no checkbox column is rendered and rows cannot be
   /// selected through the UI.
   final bool selectable;
+
+  /// Whether only one row may be selected at a time.
+  ///
+  /// When `true`, checking a row automatically unchecks the previously
+  /// selected row (via [SHTableController.selectOnly]) and the header
+  /// select-all checkbox is hidden. Unchecking the selected row clears the
+  /// selection. Has no effect when [selectable] is `false`.
+  final bool singleSelect;
 
   /// Whether to paginate the rows and show the page bar.
   ///
@@ -213,6 +222,7 @@ class SHTable extends StatefulWidget {
     required this.rows,
     this.hasIndex = true,
     this.selectable = true,
+    this.singleSelect = false,
     this.pagination = false,
     this.fillEmpty = true,
     this.indexLabel = '#',
@@ -414,6 +424,7 @@ class _SHTableState extends State<SHTable> {
             userColumns: widget.columns,
             hasIndexCol: widget.hasIndex,
             hasSelectionCol: widget.selectable,
+            showSelectAll: !widget.singleSelect,
             indexColumnLabel: widget.indexLabel,
             isAllChecked: _checkAll,
             totalWeight: _totalWeight,
@@ -520,10 +531,19 @@ class _SHTableState extends State<SHTable> {
     final globalIndex = _pageStart + index;
     if (globalIndex < 0 || globalIndex >= _checkStatus.length) return;
     final checked = value ?? false;
-    _checkStatus[globalIndex] = checked;
-    checked
-        ? _controller.selectItem(globalIndex)
-        : _controller.deselectItem(globalIndex);
+    if (widget.singleSelect && checked) {
+      // Checking a row replaces the previous selection, so every other
+      // checkbox is cleared before this one is set.
+      _checkStatus = List<bool>.filled(widget.rows.length, false);
+      _checkStatus[globalIndex] = true;
+      _checkAll = false;
+      _controller.selectOnly(globalIndex);
+    } else {
+      _checkStatus[globalIndex] = checked;
+      checked
+          ? _controller.selectItem(globalIndex)
+          : _controller.deselectItem(globalIndex);
+    }
     if (mounted) setState(() {});
   }
 

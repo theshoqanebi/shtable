@@ -1,3 +1,13 @@
+## 0.7.0
+
+- Add `SHTable.singleSelect`. When enabled, checking a row automatically
+  unchecks the previously selected row so at most one row is selected, and
+  the header select-all checkbox is hidden. Backed by the new
+  `SHTableController.selectOnly(index)`, which replaces the whole selection
+  with a single index.
+- `SHTableColumnBuilder` gains a `showSelectAll` flag (default `true`) to
+  render the selection column without its header checkbox.
+
 ## 0.6.0
 
 - Add `SHTable.onRowTap`, called with the row's global index (the same
