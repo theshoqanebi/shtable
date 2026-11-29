@@ -25,6 +25,8 @@ import 'widgets/sh_table_tabs.dart';
 /// * an optional [decoration] for a border, background or shadow around the
 ///   table,
 /// * a shimmer loading state via [isLoading],
+/// * custom cell widgets ([SHColumn.cellBuilder]), a marker beside the
+///   checkbox ([rowIndicatorBuilder]) and faded inactive rows ([isRowMuted]),
 /// * tappable rows with hover highlighting via [onRowTap],
 /// * an optional single-selection mode via [singleSelect].
 ///
@@ -190,6 +192,40 @@ class SHTable extends StatefulWidget {
   /// ```
   final void Function(int index, Map<String, String> row)? onRowTap;
 
+  /// Returns `true` for rows that should look inactive: their text takes
+  /// [SHTableTheme.mutedTextColor] and custom cells are faded. Muted rows can
+  /// still be selected and tapped.
+  ///
+  /// ```dart
+  /// SHTable(
+  ///   controller: controller,
+  ///   columns: columns,
+  ///   rows: rows,
+  ///   isRowMuted: (row) => row['status'] == 'inactive',
+  /// )
+  /// ```
+  final bool Function(Map<String, String> row)? isRowMuted;
+
+  /// Builds a small marker beside a row's checkbox -- a status dot, an icon.
+  /// Return `null` for rows that need none. Keep it narrow (about 12 logical
+  /// pixels). Shown only when [selectable] is `true`.
+  ///
+  /// Use this for state that applies to the whole row, and
+  /// [SHColumn.cellBuilder] for state that belongs in its own column; a table
+  /// can use both.
+  ///
+  /// ```dart
+  /// SHTable(
+  ///   controller: controller,
+  ///   columns: columns,
+  ///   rows: rows,
+  ///   rowIndicatorBuilder: (row) => row['status'] == 'active'
+  ///       ? const Icon(Icons.circle, size: 10, color: Colors.green)
+  ///       : const Icon(Icons.pause_circle_outline, size: 12),
+  /// )
+  /// ```
+  final Widget? Function(Map<String, String> row)? rowIndicatorBuilder;
+
   /// Whether the table is in a loading state.
   ///
   /// While `true`, data rows are replaced with shimmering placeholder bars
@@ -236,6 +272,8 @@ class SHTable extends StatefulWidget {
     this.paginationWindowSize = 5,
     this.paginationBuilder,
     this.onRowTap,
+    this.isRowMuted,
+    this.rowIndicatorBuilder,
     this.isLoading = false,
     this.shimmerRowCount,
     this.expanded = true,
@@ -286,7 +324,10 @@ class _SHTableState extends State<SHTable> {
     final pageRows = filtered.sublist(start, end);
     if (widget.fillEmpty) {
       final padding = widget.maxPageItems - pageRows.length;
-      return [...pageRows, ...List.generate(padding, (_) => <String, String>{})];
+      return [
+        ...pageRows,
+        ...List.generate(padding, (_) => <String, String>{})
+      ];
     }
     return [...pageRows];
   }
@@ -450,6 +491,8 @@ class _SHTableState extends State<SHTable> {
                   theme: theme,
                   onItemCheck: _singleItemCheck,
                   onRowTap: widget.onRowTap,
+                  isRowMuted: widget.isRowMuted,
+                  rowIndicatorBuilder: widget.rowIndicatorBuilder,
                 ).build(),
         ),
       ),

@@ -55,6 +55,9 @@ class SHTableColumnBuilder {
     return columns;
   }
 
+  /// `DataTable`'s own arrow icon (16) plus the gap before it (2).
+  static const double _sortArrowWidth = 18;
+
   double get _unitWidth => tableWidth * (1.0 / totalWeight);
 
   DataColumn _checkColumn() {
@@ -95,13 +98,17 @@ class SHTableColumnBuilder {
   DataColumn _dataColumn(SHColumn column) {
     final width = tableWidth * (column.weight / totalWeight);
     final sortCallback = onSort;
+    // DataTable draws the sort arrow beside the label, so a sortable label
+    // gives up that room; otherwise every sortable column widens the table.
+    final labelWidth =
+        column.sortable ? (width - _sortArrowWidth).clamp(0.0, width) : width;
     return DataColumn(
       numeric: column.isNumeric,
       onSort: column.sortable && sortCallback != null
           ? (columnIndex, ascending) => sortCallback(column.id, ascending)
           : null,
       label: SizedBox(
-        width: width,
+        width: labelWidth,
         child: Text(
           column.title,
           textAlign: TextAlign.center,

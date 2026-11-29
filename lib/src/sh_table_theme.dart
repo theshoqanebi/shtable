@@ -50,6 +50,9 @@ class SHTableTheme {
   /// Text color inside an unselected row.
   final Color rowTextColor;
 
+  /// Text color inside a row for which `SHTable.isRowMuted` returns `true`.
+  final Color mutedTextColor;
+
   /// Fill color of checkboxes (header and per-row).
   final Color checkboxFillColor;
 
@@ -117,6 +120,7 @@ class SHTableTheme {
     this.hoverRowColor = const Color(0xFFE8F0F7),
     this.selectedTextColor = Colors.white,
     this.rowTextColor = Colors.black,
+    this.mutedTextColor = const Color(0xFF9E9E9E),
     this.checkboxFillColor = Colors.white,
     this.checkboxCheckColor = Colors.black,
     this.paginationBackgroundColor = const Color(0xFFF2F4F6),
@@ -174,6 +178,7 @@ class SHTableTheme {
     Color? hoverRowColor,
     Color? selectedTextColor,
     Color? rowTextColor,
+    Color? mutedTextColor,
     Color? checkboxFillColor,
     Color? checkboxCheckColor,
     Color? paginationBackgroundColor,
@@ -203,6 +208,7 @@ class SHTableTheme {
       hoverRowColor: hoverRowColor ?? this.hoverRowColor,
       selectedTextColor: selectedTextColor ?? this.selectedTextColor,
       rowTextColor: rowTextColor ?? this.rowTextColor,
+      mutedTextColor: mutedTextColor ?? this.mutedTextColor,
       checkboxFillColor: checkboxFillColor ?? this.checkboxFillColor,
       checkboxCheckColor: checkboxCheckColor ?? this.checkboxCheckColor,
       paginationBackgroundColor:

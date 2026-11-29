@@ -1,3 +1,15 @@
+## 0.8.0
+
+- Add `SHColumn.cellBuilder` to render a column's cells as any widget (a
+  status dot, an icon) in place of plain text. Search and sort still use the
+  raw row value.
+- Add `SHTable.rowIndicatorBuilder` to show a marker (status dot, icon)
+  beside each row's checkbox, without widening the column.
+- Add `SHTable.isRowMuted` and `SHTableTheme.mutedTextColor` to fade rows
+  that are inactive.
+- Fix tables with sortable columns growing wider than their parent (and
+  getting clipped): the sort arrow's width is now reserved.
+
 ## 0.7.0
 
 - Add `SHTable.singleSelect`. When enabled, checking a row automatically

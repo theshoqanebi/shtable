@@ -26,6 +26,13 @@ class SHTableRowBuilder {
   /// tapped. When `null`, rows are not tappable and never hover-highlight.
   final void Function(int globalIndex, Map<String, String> row)? onRowTap;
 
+  /// Whether a row is rendered faded. See `SHTable.isRowMuted`.
+  final bool Function(Map<String, String> row)? isRowMuted;
+
+  /// A marker drawn beside a row's checkbox. See
+  /// `SHTable.rowIndicatorBuilder`.
+  final Widget? Function(Map<String, String> row)? rowIndicatorBuilder;
+
   SHTableRowBuilder({
     required this.startIndex,
     required this.columns,
@@ -38,6 +45,8 @@ class SHTableRowBuilder {
     required this.theme,
     required this.onItemCheck,
     this.onRowTap,
+    this.isRowMuted,
+    this.rowIndicatorBuilder,
   });
 
   static final NumberFormat _priceFormat = NumberFormat('#,##0', 'en_US');
@@ -57,17 +66,39 @@ class SHTableRowBuilder {
     if (rowData.isEmpty) return _emptyRow(startIndex + index);
 
     final isChecked = index < checkedList.length && checkedList[index];
+    final muted = isRowMuted?.call(rowData) ?? false;
     final cells = <DataCell>[];
-    if (hasSelectionCol) cells.add(_checkBoxCell(index, isChecked));
+    if (hasSelectionCol) {
+      cells.add(
+        _checkBoxCell(index, isChecked, rowIndicatorBuilder?.call(rowData)),
+      );
+    }
     if (hasIndexCol) cells.add(_indexCell(index, isChecked));
 
     for (final col in columns) {
       if (col.hidden) continue;
       final width = tableWidth * (col.weight / totalWeight);
+      final builder = col.cellBuilder;
+      if (builder != null) {
+        final content = Center(child: builder(rowData[col.id] ?? '', rowData));
+        cells.add(
+          DataCell(
+            SizedBox(
+              width: width,
+              child: muted ? Opacity(opacity: 0.5, child: content) : content,
+            ),
+          ),
+        );
+        continue;
+      }
       cells.add(
         _cell(
           text: _formatValue(col, rowData[col.id]),
-          color: isChecked ? theme.selectedTextColor : theme.rowTextColor,
+          color: isChecked
+              ? theme.selectedTextColor
+              : muted
+                  ? theme.mutedTextColor
+                  : theme.rowTextColor,
           width: width,
         ),
       );
@@ -76,8 +107,7 @@ class SHTableRowBuilder {
     final tap = onRowTap;
     final globalIndex = startIndex + index;
     return DataRow(
-      onSelectChanged:
-          tap == null ? null : (_) => tap(globalIndex, rowData),
+      onSelectChanged: tap == null ? null : (_) => tap(globalIndex, rowData),
       cells: cells,
       color: WidgetStateProperty.resolveWith<Color?>(
         (states) => _rowColor(
@@ -141,18 +171,29 @@ class SHTableRowBuilder {
     );
   }
 
-  DataCell _checkBoxCell(int index, bool isChecked) {
+  DataCell _checkBoxCell(int index, bool isChecked, Widget? indicator) {
+    final checkbox = Checkbox(
+      value: isChecked,
+      fillColor: WidgetStateProperty.resolveWith<Color?>(
+        (states) => theme.checkboxFillColor,
+      ),
+      checkColor: theme.checkboxCheckColor,
+      onChanged: (value) => onItemCheck(value, index),
+    );
     return DataCell(
       SizedBox(
         width: _unitWidth,
-        child: Checkbox(
-          value: isChecked,
-          fillColor: WidgetStateProperty.resolveWith<Color?>(
-            (states) => theme.checkboxFillColor,
-          ),
-          checkColor: theme.checkboxCheckColor,
-          onChanged: (value) => onItemCheck(value, index),
-        ),
+        // The indicator overlays the column's leading edge, so it never
+        // changes the column's width.
+        child: indicator == null
+            ? checkbox
+            : Stack(
+                alignment: Alignment.center,
+                children: [
+                  checkbox,
+                  PositionedDirectional(start: 0, child: indicator),
+                ],
+              ),
       ),
     );
   }

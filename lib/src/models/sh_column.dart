@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 /// Describes a single column in an [SHTable].
 ///
@@ -32,6 +32,14 @@ class SHColumn {
   /// are compared numerically, everything else case-insensitively as text.
   final bool sortable;
 
+  /// Builds this column's cell content in place of the plain text, e.g. a
+  /// status dot or an icon. [value] is the raw row value (an empty string
+  /// when the row has none); [priceFormat] and [countFormat] do not apply.
+  ///
+  /// Searching and sorting still use the raw value. Pass a top-level or
+  /// static function to keep the column `const`.
+  final Widget Function(String value, Map<String, String> row)? cellBuilder;
+
   /// Relative width of the column. The actual pixel width is
   /// `tableWidth * weight / sumOfWeights`.
   final double weight;
@@ -45,6 +53,7 @@ class SHColumn {
     this.countFormat = false,
     this.hidden = false,
     this.sortable = false,
+    this.cellBuilder,
   }) : assert(weight > 0, 'weight must be greater than 0');
 
   /// Returns a copy of this column with the given fields replaced.
@@ -57,6 +66,7 @@ class SHColumn {
     bool? hidden,
     bool? sortable,
     double? weight,
+    Widget Function(String value, Map<String, String> row)? cellBuilder,
   }) {
     return SHColumn(
       id: id ?? this.id,
@@ -67,6 +77,7 @@ class SHColumn {
       hidden: hidden ?? this.hidden,
       sortable: sortable ?? this.sortable,
       weight: weight ?? this.weight,
+      cellBuilder: cellBuilder ?? this.cellBuilder,
     );
   }
 
@@ -82,7 +93,8 @@ class SHColumn {
           countFormat == other.countFormat &&
           hidden == other.hidden &&
           sortable == other.sortable &&
-          weight == other.weight;
+          weight == other.weight &&
+          cellBuilder == other.cellBuilder;
 
   @override
   int get hashCode => Object.hash(
@@ -94,5 +106,6 @@ class SHColumn {
         hidden,
         sortable,
         weight,
+        cellBuilder,
       );
 }

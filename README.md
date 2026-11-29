@@ -35,6 +35,9 @@ selection, search and the current page can be shared with the rest of your UI.
   data is being fetched.
 - Tappable rows via `onRowTap` with hover highlighting
   (`theme.hoverRowColor`).
+- Custom cell widgets via `SHColumn.cellBuilder` (status dots, icons).
+- A per-row marker beside the checkbox via `rowIndicatorBuilder`.
+- Faded inactive rows via `isRowMuted` (`theme.mutedTextColor`).
 - Configurable `TextDirection` and localizable pagination labels
   (`SHTablePaginationLabels`, with an `arabic` preset).
 
