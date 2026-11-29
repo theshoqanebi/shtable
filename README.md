@@ -2,6 +2,8 @@
 
 A configurable, paginated, selectable `DataTable` widget for Flutter.
 
+![SHTable with a sorted column, two selected rows, row markers, custom cells and the page bar](doc/screenshots/overview.png)
+
 SHTable wraps Material's `DataTable` and adds the pieces apps usually have to
 rebuild by hand: a checkbox/select-all column, an optional index column,
 weighted column widths that fill the available space, client-side pagination
@@ -11,35 +13,28 @@ and full theming including RTL/LTR direction and localized pagination labels.
 All interactive state lives in an `SHTableController` (a `ChangeNotifier`), so
 selection, search and the current page can be shared with the rest of your UI.
 
+| Right-to-left | Dark theme | Loading |
+| --- | --- | --- |
+| ![Arabic right-to-left table](doc/screenshots/rtl-arabic.png) | ![Dark theme](doc/screenshots/dark.png) | ![Shimmer loading rows](doc/screenshots/loading.png) |
+
 ## Features
 
 - Weighted columns — each column's width is `tableWidth * weight / totalWeight`.
-- Built-in selection — per-row checkboxes plus a header select-all; set
-  `selectable: false` to drop the checkbox column and disable selection, or
-  `singleSelect: true` to allow only one selected row at a time.
+- Built-in selection — per-row checkboxes plus a header select-all, or one row
+  at a time with `singleSelect: true`.
 - Optional 1-based index column with a customizable header label.
 - Client-side pagination with a sliding page window, first/last shortcuts and
-  ellipses; optionally pads short pages to a fixed height. Swap in your own
-  pagination UI with `paginationBuilder`.
-- Search/filter on any column, case-insensitive, driven by the controller.
-- Header-tap sorting on columns marked `sortable` — tap again to reverse;
-  numeric values compare numerically, text case-insensitively. Also drivable
-  programmatically via `controller.sortBy` / `clearSort`.
-- Value formatting per column: thousands separators (`priceFormat`) and
-  trailing-`.0` trimming (`countFormat`).
-- Full theming via `SHTableTheme` (colors, font, radius, sizes) with `light`
-  and `dark` presets, an optional `rowColors` list for zebra/alternating row
-  backgrounds, and an optional `decoration` (border, background, shadow)
-  painted around the table.
-- Shimmer loading state via `isLoading` — themeable placeholder rows while
-  data is being fetched.
-- Tappable rows via `onRowTap` with hover highlighting
-  (`theme.hoverRowColor`).
-- Custom cell widgets via `SHColumn.cellBuilder` (status dots, icons).
-- A per-row marker beside the checkbox via `rowIndicatorBuilder`.
-- Faded inactive rows via `isRowMuted` (`theme.mutedTextColor`).
-- Configurable `TextDirection` and localizable pagination labels
-  (`SHTablePaginationLabels`, with an `arabic` preset).
+  ellipses, or your own pagination UI.
+- Search on any column, case-insensitive, driven by the controller.
+- Header-tap sorting on columns marked `sortable`.
+- Value formatting per column: thousands separators and trailing-`.0` trimming.
+- Custom cell widgets, a marker beside each checkbox, and faded inactive rows.
+- Tappable rows with hover highlighting.
+- Shimmer loading state.
+- Theming via `SHTableTheme` with `light` and `dark` presets, zebra striping and
+  an optional `decoration` around the table.
+- Configurable `TextDirection` and localizable pagination labels, with an
+  `arabic` preset.
 
 ## Installation
 
@@ -47,7 +42,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shtable: ^0.6.0
+  shtable: ^0.8.0
 ```
 
 Then import it:
@@ -56,20 +51,22 @@ Then import it:
 import 'package:shtable/shtable.dart';
 ```
 
+Requires Flutter 3.27 or newer.
+
 ## Quick start
 
 ```dart
 final controller = SHTableController();
 
-final columns = const [
-  SHColumn(id: 'name',  title: 'Name',  weight: 3),
+const columns = [
+  SHColumn(id: 'name', title: 'Name', weight: 3),
   SHColumn(id: 'price', title: 'Price', weight: 2, priceFormat: true),
-  SHColumn(id: 'qty',   title: 'Qty',   weight: 1, countFormat: true, isNumeric: true),
+  SHColumn(id: 'qty', title: 'Qty', weight: 1, countFormat: true, isNumeric: true),
 ];
 
 final rows = <Map<String, String>>[
   {'name': 'Widget', 'price': '12000', 'qty': '3.0'},
-  {'name': 'Gadget', 'price': '4500',  'qty': '1.5'},
+  {'name': 'Gadget', 'price': '4500', 'qty': '1.5'},
 ];
 
 // SHTable expands to fill its parent by default, so place it inside a Column.
@@ -79,7 +76,6 @@ Column(
       controller: controller,
       columns: columns,
       rows: rows,
-      hasIndex: true,
       pagination: true,
       maxPageItems: 10,
     ),
@@ -90,63 +86,147 @@ Column(
 > SHTable wraps itself in an `Expanded` by default. Put it inside a
 > `Column`/`Row`/`Flex`, or pass `expanded: false` to use it elsewhere.
 
-A complete, runnable demo (search, selection, pagination, theme and RTL/LTR
-toggles) lives in [`example/`](example/lib/main.dart).
+Create the controller once (for example in a `State`) and `dispose()` it with
+the widget that owns it.
 
-## Searching and selection
+## Running the example
 
-Drive search and read selection from the controller:
+The [`example/`](example/lib/main.dart) app shows search, sorting, selection,
+pagination, row markers, custom cells, loading, the dark theme and an Arabic
+right-to-left mode. It is committed without platform folders, so generate the
+one you want first:
+
+```bash
+cd example
+flutter create --platforms=windows .   # or web, macos, linux, android, ios
+flutter run
+```
+
+The screenshots above are rendered from it:
+
+```bash
+cd example
+flutter test --update-goldens test/screenshots_test.dart
+```
+
+## Searching
+
+Drive search from the controller. It filters one column at a time, returns to
+the first page and clears the selection:
 
 ```dart
-// Filter the 'name' column.
 controller.searchFor(query, 'name');
 controller.clearSearch();
+```
 
-// React to selection (e.g. enable a bulk-delete button).
+## Selection
+
+Rows are selected with their checkboxes. Listen to the controller to react:
+
+```dart
 controller.addListener(() {
-  final selected = controller.selectedIndexes; // global row indexes
   print('${controller.selectedCount} rows selected');
 });
 ```
 
-Selection indexes are global across the filtered row set, not per page.
+`controller.selectedIndexes` are positions in the **searched and sorted** rows,
+counted across all pages. Apply both before looking a row up:
 
-Pass `selectable: false` to hide the checkbox column and prevent rows from
-being selected through the UI (e.g. a read-only table):
+```dart
+final visible = controller.applySort(controller.applySearch(rows));
+final selectedRows = [
+  for (final i in controller.selectedIndexes) visible[i],
+];
+```
+
+Pass `singleSelect: true` to allow only one selected row at a time: checking a
+row unchecks the previous one, and the header select-all checkbox is hidden.
+Pass `selectable: false` to drop the checkbox column altogether.
+
+`controller.clearSelection()` unticks every box. The other controller methods
+(`selectItem`, `selectOnly`, `toggleItem`, `selectAll`, `deselectItem`) update
+`selectedIndexes` and notify listeners, but **do not currently tick or untick
+the table's checkboxes**.
+
+## Sorting
+
+Mark a column `sortable: true` and its header becomes tappable: the first tap
+sorts ascending, tapping the same header again reverses the direction, and the
+standard `DataTable` sort arrow shows the active column. Values that parse as
+numbers are compared numerically; everything else is compared
+case-insensitively as text.
+
+```dart
+const columns = [
+  SHColumn(id: 'name', title: 'Name', weight: 3, sortable: true),
+  SHColumn(id: 'price', title: 'Price', weight: 2, sortable: true, priceFormat: true),
+];
+```
+
+You can also sort through the controller:
+
+```dart
+controller.sortBy('price');                   // ascending
+controller.sortBy('price');                   // same column again: reversed
+controller.sortBy('price', ascending: false); // force a direction
+controller.clearSort();                       // restore the original order
+```
+
+Sorting returns to the first page and clears the selection, since row indexes
+change meaning once rows reorder.
+
+## Row appearance
+
+### Custom cells
+
+`cellBuilder` draws a widget in place of a column's text. Search and sorting
+still use the raw value, and `priceFormat`/`countFormat` do not apply. Pass a
+top-level or static function to keep the column `const`.
+
+```dart
+Widget levelCell(String value, Map<String, String> row) =>
+    Chip(label: Text(value));
+
+const column = SHColumn(
+  id: 'level',
+  title: 'Level',
+  weight: 2,
+  cellBuilder: levelCell,
+);
+```
+
+### A marker beside the checkbox
+
+`rowIndicatorBuilder` adds a small widget (about 12 logical pixels) beside each
+row's checkbox without widening the column. Return `null` for no marker. It is
+shown only while `selectable` is `true`.
+
+### Inactive rows
+
+`isRowMuted` fades the rows it returns `true` for: text takes
+`theme.mutedTextColor` and custom cells become translucent. Muted rows can still
+be selected and tapped.
+
+A row map may hold keys that no column shows, which is a convenient place for
+the state these callbacks read:
 
 ```dart
 SHTable(
   controller: controller,
   columns: columns,
-  rows: rows,
-  selectable: false,
+  rows: rows, // e.g. {'name': 'Lamp', 'status': 'discontinued'}
+  isRowMuted: (row) => row['status'] == 'discontinued',
+  rowIndicatorBuilder: (row) => row['status'] == 'discontinued'
+      ? const Icon(Icons.pause_circle_outline, size: 12)
+      : const Icon(Icons.circle, size: 8, color: Colors.green),
 );
 ```
-
-Pass `singleSelect: true` to allow only one selected row at a time. Checking
-a row automatically unchecks the previously selected one, and the header
-select-all checkbox is hidden:
-
-```dart
-SHTable(
-  controller: controller,
-  columns: columns,
-  rows: rows,
-  singleSelect: true,
-);
-
-// The selected row's global index, if any.
-final selected = controller.selectedIndexes.firstOrNull;
-```
-
-`SHTableController.selectOnly(index)` does the same programmatically.
 
 ## Row taps and hover
 
-Pass `onRowTap` to make rows tappable — the callback receives the row's
-global index (the same indexing selection uses) and the row map itself, and
-rows highlight with `theme.hoverRowColor` while the pointer hovers over them
-(selected rows keep `selectedRowColor`):
+Pass `onRowTap` to make rows tappable. The callback receives the row's index
+(the same indexing selection uses) and the row map, and rows highlight with
+`theme.hoverRowColor` under the pointer (selected rows keep `selectedRowColor`):
 
 ```dart
 SHTable(
@@ -157,126 +237,24 @@ SHTable(
 );
 ```
 
-Tapping a row does not change the selection — checkboxes remain the only
-selection UI. While `onRowTap` is set, cell text renders as plain
-(non-selectable) text so taps reach the row instead of the text-selection
-handles.
+Tapping a row does not change the selection. While `onRowTap` is set, cell text
+is not selectable, so that taps reach the row.
 
-## Sorting
+## Pagination
 
-Mark a column `sortable: true` and its header becomes tappable: the first tap
-sorts ascending, tapping the same header again reverses the direction, and
-the standard `DataTable` sort arrow shows the active column and direction.
-Values that parse as numbers are compared numerically; everything else is
-compared case-insensitively as text.
+Pagination is off by default. With `pagination: true`:
 
-```dart
-const columns = [
-  SHColumn(id: 'name',  title: 'Name',  weight: 3, sortable: true),
-  SHColumn(id: 'price', title: 'Price', weight: 2, sortable: true, priceFormat: true),
-];
-```
+- `maxPageItems` sets the rows per page (default 10).
+- `fillEmpty` (default `true`) pads a short last page with blank rows so every
+  page is the same height.
+- `paginationWindowSize` sets how many page numbers are visible (default 5).
 
-You can also drive sorting programmatically through the controller:
+The page bar scrolls with the table, below its last row.
 
-```dart
-controller.sortBy('price');                   // ascending
-controller.sortBy('price');                   // same column again -> reversed
-controller.sortBy('price', ascending: false); // force a direction
-controller.clearSort();                       // restore original order
-```
+### Custom pagination UI
 
-Sorting resets to the first page and clears the current selection, since row
-indexes change meaning once rows reorder.
-
-## Theming
-
-```dart
-SHTable(
-  controller: controller,
-  columns: columns,
-  rows: rows,
-  theme: SHTableTheme.light.copyWith(
-    headingRowColor: const Color(0xFF1B4332),
-    selectedRowColor: const Color(0xFF2D6A4F),
-    fontFamily: 'Cairo',
-    borderRadius: 12,
-  ),
-);
-```
-
-`SHTableTheme.light` and `SHTableTheme.dark` are provided as starting points;
-use `copyWith` to override individual values.
-
-Pass `theme.rowColors` for zebra/alternating row backgrounds (or any
-repeating N-color pattern) instead of a single flat `rowColor`. Rows cycle
-through the list by their position across the full (filtered) row set, so
-the pattern stays continuous across page boundaries. Selected rows are
-unaffected — they always use `selectedRowColor`, exactly as without
-`rowColors`:
-
-```dart
-SHTable(
-  controller: controller,
-  columns: columns,
-  rows: rows,
-  theme: SHTableTheme.light.copyWith(
-    rowColors: [Colors.white, Colors.grey.shade100],
-  ),
-);
-```
-
-Pass `decoration` for a border, background or shadow around the table itself
-(independent of `theme`, which colors the heading/rows/checkboxes):
-
-```dart
-SHTable(
-  controller: controller,
-  columns: columns,
-  rows: rows,
-  decoration: BoxDecoration(
-    border: Border.all(color: Colors.grey.shade300),
-    borderRadius: BorderRadius.circular(8),
-    boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black26)],
-  ),
-);
-```
-
-Any border width in `decoration` is accounted for automatically when sizing
-columns. For rounded corners to line up with the clipped heading/row
-backgrounds, give `decoration` a `borderRadius` matching `theme.borderRadius`.
-
-## Loading state
-
-Set `isLoading: true` while fetching data and the table shows shimmering
-placeholder bars (via [`shimmer`](https://pub.dev/packages/shimmer)) in place
-of data rows — the header stays visible and the pagination footer is hidden
-until loading finishes. `shimmerRowCount` controls how many placeholder rows
-render (defaults to `maxPageItems`), and the shimmer colors are themeable via
-`theme.shimmerBaseColor` / `theme.shimmerHighlightColor`:
-
-```dart
-SHTable(
-  controller: controller,
-  columns: columns,
-  rows: rows, // typically still empty while loading
-  pagination: true,
-  isLoading: _isFetching,
-  shimmerRowCount: 6,
-);
-```
-
-Placeholder rows follow the same `rowColors` striping as real rows, so the
-skeleton matches the loaded table.
-
-## Custom pagination UI
-
-Rows are always paginated by `controller` and `maxPageItems`; by default
-`SHTable` renders its own page bar for that state. Pass `paginationBuilder` to
-render your own UI instead — it replaces the built-in bar, and since it's the
-same `controller` you passed to `SHTable`, you drive it directly with
-`previousPage()` / `nextPage()` / `goToPage(page)` and read `currentPage` /
-`totalPages` / `hasPreviousPage` / `hasNextPage`:
+`paginationBuilder` replaces the built-in page bar. Drive your own with the same
+`controller`:
 
 ```dart
 SHTable(
@@ -301,10 +279,70 @@ SHTable(
 );
 ```
 
-`SHTable` already listens to `controller` and rebuilds (calling
-`paginationBuilder` again) whenever it changes, so there's no need to wrap it
-in your own listener. `pagination` still controls whether the footer —
-built-in or custom — renders at all.
+`SHTable` already rebuilds, calling the builder again, whenever the controller
+changes.
+
+## Loading state
+
+While `isLoading` is `true`, shimmering placeholder bars (via
+[`shimmer`](https://pub.dev/packages/shimmer)) replace the data rows. The header
+stays and the page bar is hidden. `shimmerRowCount` defaults to `maxPageItems`,
+and the colors are `theme.shimmerBaseColor` / `theme.shimmerHighlightColor`.
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows, // typically still empty while loading
+  isLoading: _isFetching,
+  shimmerRowCount: 6,
+);
+```
+
+## Theming
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  theme: SHTableTheme.light.copyWith(
+    headingRowColor: const Color(0xFF1B4332),
+    selectedRowColor: const Color(0xFF2D6A4F),
+    borderRadius: 12,
+  ),
+);
+```
+
+`SHTableTheme.light` and `SHTableTheme.dark` are starting points; override
+individual values with `copyWith`. `fontFamily` names a font your app declares;
+the package ships none.
+
+`rowColors` gives zebra (or any repeating) row backgrounds in place of the
+single `rowColor`. The pattern runs across page boundaries, and selected rows
+still use `selectedRowColor`:
+
+```dart
+theme: SHTableTheme.light.copyWith(
+  rowColors: [Colors.white, Colors.grey.shade100],
+),
+```
+
+`decoration` paints a border, background or shadow around the table itself.
+Border width is accounted for when sizing columns; give it a `borderRadius`
+matching `theme.borderRadius` so the corners line up:
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  decoration: BoxDecoration(
+    border: Border.all(color: Colors.grey.shade300),
+    borderRadius: BorderRadius.circular(8),
+  ),
+);
+```
 
 ## Right-to-left and localization
 
@@ -314,13 +352,13 @@ SHTable(
   columns: columns,
   rows: rows,
   direction: TextDirection.rtl,
-  paginationLabels: SHTablePaginationLabels.arabic, // « السابق / التالي »
-  theme: SHTableTheme.light.copyWith(fontFamily: 'Cairo'),
+  paginationLabels: SHTablePaginationLabels.arabic, // < السابق / التالي >
 );
 ```
 
 Provide your own `SHTablePaginationLabels(previous: ..., next: ...)` for any
-other language.
+other language. The index header is `indexLabel` (default `#`), and
+`hasIndex: false` removes that column.
 
 ## Column model
 
@@ -329,13 +367,16 @@ SHColumn(
   id: 'price',        // key used to look up the value in each row map
   title: 'Price',     // header text
   weight: 2,          // relative width
-  isNumeric: true,    // numeric header alignment
-  priceFormat: true,  // 12000 -> "12,000"
-  countFormat: false, // 1.0 -> "1", 1.5 -> "1.5"
-  hidden: false,      // exclude from layout/rendering
-  sortable: true,     // tap header to sort; tap again to reverse
+  isNumeric: true,    // numeric DataColumn alignment
+  priceFormat: true,  // '12000.4' -> '12,000' (rounded to a whole number)
+  countFormat: false, // '1.0' -> '1', '1.5' -> '1.5'
+  hidden: false,      // exclude from layout and rendering
+  sortable: true,     // tap the header to sort
+  cellBuilder: null,  // draw a widget instead of text
 );
 ```
+
+With `priceFormat` or `countFormat`, a value that is not a number shows as `0`.
 
 ## API overview
 
@@ -343,9 +384,9 @@ SHColumn(
 | --- | --- |
 | `SHTable` | The table widget. |
 | `SHTableController` | Pagination, search, sort and selection state (`ChangeNotifier`). |
-| `SHColumn` | Column definition (id, title, weight, formatting). |
-| `SHTableTheme` | Colors, font and sizing; `light` / `dark` presets + `copyWith`. |
-| `SHTablePaginationLabels` | Localized previous/next labels; `arabic` preset. |
+| `SHColumn` | Column definition (id, title, weight, formatting, custom cell). |
+| `SHTableTheme` | Colors, font and sizing; `light` / `dark` presets and `copyWith`. |
+| `SHTablePaginationLabels` | Previous/next labels; `arabic` preset. |
 
 Lower-level building blocks (`SHTableTab`, `SHTableTabs`,
 `SHTableColumnBuilder`, `SHTableRowBuilder`) are also exported for custom
@@ -357,8 +398,8 @@ layouts.
 flutter test
 ```
 
-The package ships with unit tests for the controller and widget tests covering
-rendering, selection, pagination and search.
+Covers the controller and, through widget tests, rendering, selection, sorting,
+pagination, search, row taps, loading, custom cells, row markers and muted rows.
 
 ## License
 

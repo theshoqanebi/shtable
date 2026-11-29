@@ -6,6 +6,16 @@ version: 0.8.0
 repository: https://github.com/theshoqanebi/shtable
 issue_tracker: https://github.com/theshoqanebi/shtable/issues
 
+screenshots:
+  - description: Sorting, selection, row markers, custom cells and pagination.
+    path: doc/screenshots/overview.png
+  - description: Right-to-left layout with Arabic pagination labels.
+    path: doc/screenshots/rtl-arabic.png
+  - description: The dark theme preset.
+    path: doc/screenshots/dark.png
+  - description: The shimmer loading state.
+    path: doc/screenshots/loading.png
+
 # Row.spacing and WidgetStateProperty (used by SHTable) require Flutter 3.27+.
 environment:
   sdk: ">=3.6.0 <4.0.0"
