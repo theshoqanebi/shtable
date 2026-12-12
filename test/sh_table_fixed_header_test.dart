@@ -59,9 +59,12 @@ void main() {
     expect(await headerShift(tester), 0);
   });
 
-  testWidgets('header scrolls away by default', (tester) async {
+  testWidgets('header scrolls away with fixedHeader: false', (tester) async {
     await pump(tester, Column(children: [table(fixedHeader: false)]));
-    expect(await headerShift(tester), lessThan(0));
+    expect(find.text('Name'), findsOneWidget);
+    await tester.drag(find.text('Item 5'), const Offset(0, -150));
+    await tester.pump();
+    expect(find.text('Name'), findsNothing);
   });
 
   testWidgets('is ignored when paginating', (tester) async {
@@ -117,7 +120,7 @@ void main() {
           Column(children: [table(direction: direction, isLoading: loading)]),
         );
         final tables = find.byType(Table);
-        expect(tables, findsNWidgets(2));
+        expect(tables, findsAtLeastNWidgets(3));
         final header = tester.renderObject<RenderTable>(tables.first);
         final body = tester.renderObject<RenderTable>(tables.last);
         expect(header.size.width, closeTo(body.size.width, 0.01));

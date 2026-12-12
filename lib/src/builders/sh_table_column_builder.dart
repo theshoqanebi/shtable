@@ -59,8 +59,8 @@ class SHTableColumnBuilder {
 
   /// Builds blank columns that take exactly the same widths as [build].
   ///
-  /// Used for the scrolling body of a fixed-header table, whose own heading
-  /// row is collapsed: the real header is a separate table above it.
+  /// Used for rows laid out apart from the header, in tables whose own heading
+  /// row is collapsed.
   List<DataColumn> buildSpacers() {
     DataColumn spacer(double width, {bool numeric = false}) => DataColumn(
           numeric: numeric,

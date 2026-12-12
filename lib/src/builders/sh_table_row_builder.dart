@@ -223,8 +223,8 @@ class SHTableRowBuilder {
   }
 
   DataCell _emptyCell() {
-    return DataCell(
-      SizedBox(width: _unitWidth, child: const SizedBox.shrink()),
-    );
+    // No width of its own: the header decides, so a blank row can never widen
+    // a column when it is laid out apart from the other rows.
+    return const DataCell(SizedBox.shrink());
   }
 }

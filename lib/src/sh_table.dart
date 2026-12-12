@@ -74,26 +74,21 @@ class SHTable extends StatefulWidget {
 
   /// Whether to paginate the rows and show the page bar.
   ///
-  /// When `false`, every (filtered) row is rendered and [maxPageItems] is
+  /// When `false`, every (filtered) row can be scrolled to, though only those
+  /// near the visible area are built, and [maxPageItems] is
   /// ignored; [SHTableController.totalPages] stays at 1.
   final bool pagination;
 
   /// Whether the header row stays visible while the rows scroll under it.
   ///
-  /// Applies only when [pagination] is `false`; ignored otherwise. The table
-  /// needs a bounded height to scroll within, which it has by default (see
-  /// [expanded]). With `expanded: false`, give it one yourself (for example
-  /// with a [SizedBox]); in an unbounded parent, such as another scroll view,
-  /// the header scrolls away with the rows.
+  /// Applies only when [pagination] is `false`; ignored otherwise. Set it to
+  /// `false` to let the header scroll away with the rows.
   ///
-  /// ```dart
-  /// SHTable(
-  ///   controller: controller,
-  ///   columns: columns,
-  ///   rows: rows,
-  ///   fixedHeader: true,
-  /// )
-  /// ```
+  /// The table needs a bounded height to scroll within, which it has by
+  /// default (see [expanded]). With `expanded: false`, give it one yourself
+  /// (for example with a [SizedBox]). In an unbounded parent, such as another
+  /// scroll view, the header scrolls away with the rows and every row is
+  /// built up front.
   final bool fixedHeader;
 
   /// When paginating, pad the last page with blank rows so every page has the
@@ -267,6 +262,34 @@ class SHTable extends StatefulWidget {
   /// Defaults to [maxPageItems].
   final int? shimmerRowCount;
 
+  /// Controls the table's vertical scrolling.
+  ///
+  /// Use it to attach a [Scrollbar], or to restore an earlier position with
+  /// [ScrollController.initialScrollOffset]. The caller owns and disposes it.
+  /// It has no effect when the table sits in a parent with unbounded height,
+  /// where the parent does the scrolling.
+  ///
+  /// ```dart
+  /// Expanded(
+  ///   child: Scrollbar(
+  ///     controller: scrollController,
+  ///     child: SHTable(
+  ///       controller: controller,
+  ///       columns: columns,
+  ///       rows: rows,
+  ///       scrollController: scrollController,
+  ///       expanded: false,
+  ///     ),
+  ///   ),
+  /// )
+  /// ```
+  final ScrollController? scrollController;
+
+  /// Blank space after the last row (or after the page bar when paginating),
+  /// inside the scrolling area, so that floating buttons over the table do
+  /// not cover its end.
+  final double bottomPadding;
+
   /// Whether to wrap the table in an [Expanded]. Set to `false` when not
   /// placing the table directly inside a [Column]/[Row]/[Flex].
   final bool expanded;
@@ -280,7 +303,7 @@ class SHTable extends StatefulWidget {
     this.selectable = true,
     this.singleSelect = false,
     this.pagination = false,
-    this.fixedHeader = false,
+    this.fixedHeader = true,
     this.fillEmpty = true,
     this.indexLabel = '#',
     this.maxPageItems = 10,
@@ -297,8 +320,11 @@ class SHTable extends StatefulWidget {
     this.rowIndicatorBuilder,
     this.isLoading = false,
     this.shimmerRowCount,
+    this.scrollController,
+    this.bottomPadding = 0,
     this.expanded = true,
   })  : assert(maxPageItems > 0, 'maxPageItems must be greater than 0'),
+        assert(bottomPadding >= 0, 'bottomPadding must not be negative'),
         assert(
           shimmerRowCount == null || shimmerRowCount > 0,
           'shimmerRowCount must be greater than 0',
@@ -438,58 +464,56 @@ class _SHTableState extends State<SHTable> {
 
     final content = ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-      child: widget.fixedHeader && !widget.pagination
-          // Loosens the height, so a short table (and its decoration) still
-          // ends at its last row instead of stretching to fill the parent.
-          ? Align(
-              alignment: Alignment.topCenter,
-              heightFactor: 1,
-              child: _buildTableArea(fixedHeader: true),
-            )
-          : SingleChildScrollView(
+      child: widget.pagination
+          ? SingleChildScrollView(
+              controller: widget.scrollController,
+              padding: EdgeInsets.only(bottom: widget.bottomPadding),
               child: Column(
                 children: [
-                  _buildTableArea(fixedHeader: false),
-                  if (widget.pagination && !widget.isLoading)
+                  _buildTableArea(
+                    (width, _) => _buildTable(
+                      columns: _columnBuilder(width).build(),
+                      rows: _buildRows(width),
+                    ),
+                  ),
+                  if (!widget.isLoading)
                     widget.paginationBuilder?.call(context) ??
                         _buildPaginationBar(),
                 ],
               ),
+            )
+          // Loosens the height, so a short table (and its decoration) still
+          // ends at its last row instead of stretching to fill the parent.
+          : Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1,
+              child: _buildTableArea(_buildScrollingTable),
             ),
     );
 
     return widget.expanded ? Expanded(child: content) : content;
   }
 
-  /// The decorated table, sized to the available width.
-  Widget _buildTableArea({required bool fixedHeader}) {
+  /// The decorated table area. [builder] gets the width left for columns and
+  /// whether the height is bounded.
+  Widget _buildTableArea(
+    Widget Function(double usableWidth, bool boundedHeight) builder,
+  ) {
     return Container(
       decoration: widget.decoration,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final availableWidth = constraints.maxWidth -
+          final usableWidth = constraints.maxWidth -
               (widget.horizontalMargin * 2) -
               (widget.columnSpacing * (_visibleColumnCount - 1));
-          final usableWidth = availableWidth < 0 ? 0.0 : availableWidth;
           return ClipRRect(
             borderRadius: BorderRadius.circular(widget.theme.borderRadius - 1),
             child: Directionality(
               textDirection: widget.direction,
-              // Unbounded height leaves nothing to scroll within, so the
-              // header can only be part of the table.
-              child: fixedHeader && constraints.hasBoundedHeight
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildTable(usableWidth, showRows: false),
-                        Flexible(
-                          child: SingleChildScrollView(
-                            child: _buildTable(usableWidth, showHeader: false),
-                          ),
-                        ),
-                      ],
-                    )
-                  : _buildTable(usableWidth),
+              child: builder(
+                usableWidth < 0 ? 0 : usableWidth,
+                constraints.hasBoundedHeight,
+              ),
             ),
           );
         },
@@ -497,16 +521,70 @@ class _SHTableState extends State<SHTable> {
     );
   }
 
-  /// Builds the [DataTable]. A fixed header splits it in two, one with only
-  /// the header ([showRows] `false`) above one with only the rows
-  /// ([showHeader] `false`); both get identical column widths.
-  Widget _buildTable(
-    double usableWidth, {
-    bool showHeader = true,
-    bool showRows = true,
-  }) {
-    final theme = widget.theme;
-    final columnBuilder = SHTableColumnBuilder(
+  /// The table without pagination: a header above a lazy list in which each
+  /// row is its own one-row [DataTable], so only rows near the visible area
+  /// are built. Column widths do not depend on cell content, which keeps the
+  /// separate tables aligned.
+  Widget _buildScrollingTable(double usableWidth, bool boundedHeight) {
+    final columnBuilder = _columnBuilder(usableWidth);
+    final padding = EdgeInsets.only(bottom: widget.bottomPadding);
+
+    if (!boundedHeight) {
+      // The parent does the scrolling, so there is no visible area to build
+      // rows for: draw them all in one table.
+      return Padding(
+        padding: padding,
+        child: _buildTable(
+          columns: columnBuilder.build(),
+          rows: _buildRows(usableWidth),
+        ),
+      );
+    }
+
+    final header = _buildTable(columns: columnBuilder.build());
+    final spacers = columnBuilder.buildSpacers();
+    final shimmerRows =
+        widget.isLoading ? _buildShimmerRows(usableWidth) : null;
+    final rows = shimmerRows == null ? _visibleRows : const <Map<String, String>>[];
+    final leading = widget.fixedHeader ? 0 : 1;
+
+    final list = ListView.builder(
+      controller: widget.scrollController,
+      // Hugs short content; with a bounded height it still builds lazily.
+      shrinkWrap: true,
+      // ListView's default physics would let even a short table be dragged.
+      physics: const ScrollPhysics(),
+      padding: padding,
+      itemCount: leading + (shimmerRows?.length ?? rows.length),
+      itemBuilder: (context, item) {
+        if (item < leading) return header;
+        final index = item - leading;
+        return _buildTable(
+          columns: spacers,
+          showHeader: false,
+          rows: [
+            shimmerRows?[index] ??
+                _rowBuilder(
+                  usableWidth,
+                  startIndex: index,
+                  rows: [rows[index]],
+                  checks: [index < _checkStatus.length && _checkStatus[index]],
+                ).build().single,
+          ],
+        );
+      },
+    );
+    if (!widget.fixedHeader) return list;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [header, Flexible(child: list)],
+    );
+  }
+
+  SHTableColumnBuilder _columnBuilder(double usableWidth) {
+    return SHTableColumnBuilder(
       userColumns: widget.columns,
       hasIndexCol: widget.hasIndex,
       hasSelectionCol: widget.selectable,
@@ -515,13 +593,21 @@ class _SHTableState extends State<SHTable> {
       isAllChecked: _checkAll,
       totalWeight: _totalWeight,
       tableWidth: usableWidth,
-      theme: theme,
+      theme: widget.theme,
       onCheckAll: widget.isLoading ? (_) {} : _checkAllItems,
       onSort: widget.isLoading
           ? null
           : (colId, ascending) =>
               _controller.sortBy(colId, ascending: ascending),
     );
+  }
+
+  Widget _buildTable({
+    required List<DataColumn> columns,
+    List<DataRow> rows = const [],
+    bool showHeader = true,
+  }) {
+    final theme = widget.theme;
     return DataTable(
       columnSpacing: widget.columnSpacing,
       horizontalMargin: widget.horizontalMargin,
@@ -537,29 +623,45 @@ class _SHTableState extends State<SHTable> {
       headingRowColor: WidgetStateProperty.resolveWith<Color?>(
         (states) => theme.headingRowColor,
       ),
-      columns:
-          showHeader ? columnBuilder.build() : columnBuilder.buildSpacers(),
-      rows: showRows ? _buildRows(usableWidth) : const [],
+      columns: columns,
+      rows: rows,
     );
   }
 
+  /// Every row of the current page, or all rows without pagination.
   List<DataRow> _buildRows(double usableWidth) {
     if (widget.isLoading) return _buildShimmerRows(usableWidth);
-    return SHTableRowBuilder(
+    return _rowBuilder(
+      usableWidth,
       startIndex: _pageStart,
-      columns: widget.columns,
       rows: _visibleRows,
+      checks: _visibleChecks,
+    ).build();
+  }
+
+  /// [startIndex] is the global index of the first of [rows].
+  SHTableRowBuilder _rowBuilder(
+    double usableWidth, {
+    required int startIndex,
+    required List<Map<String, String>> rows,
+    required List<bool> checks,
+  }) {
+    return SHTableRowBuilder(
+      startIndex: startIndex,
+      columns: widget.columns,
+      rows: rows,
       tableWidth: usableWidth,
       totalWeight: _totalWeight,
-      checkedList: _visibleChecks,
+      checkedList: checks,
       hasIndexCol: widget.hasIndex,
       hasSelectionCol: widget.selectable,
       theme: widget.theme,
-      onItemCheck: _singleItemCheck,
+      onItemCheck: (value, index) =>
+          _singleItemCheck(value, startIndex + index),
       onRowTap: widget.onRowTap,
       isRowMuted: widget.isRowMuted,
       rowIndicatorBuilder: widget.rowIndicatorBuilder,
-    ).build();
+    );
   }
 
   /// Placeholder rows shown while [SHTable.isLoading]: one shimmering
@@ -633,8 +735,7 @@ class _SHTableState extends State<SHTable> {
     );
   }
 
-  void _singleItemCheck(bool? value, int index) {
-    final globalIndex = _pageStart + index;
+  void _singleItemCheck(bool? value, int globalIndex) {
     if (globalIndex < 0 || globalIndex >= _checkStatus.length) return;
     final checked = value ?? false;
     if (widget.singleSelect && checked) {

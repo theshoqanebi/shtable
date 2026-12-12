@@ -36,7 +36,7 @@ void main() {
 
     // The DataTable's own size is capped by its parent even when its content
     // overflows, so check where the last column actually lands.
-    final table = tester.getRect(find.byType(DataTable));
+    final table = tester.getRect(find.byType(DataTable).first);
     expect(
         tester.getRect(find.text('4')).right, lessThanOrEqualTo(table.right));
     expect(

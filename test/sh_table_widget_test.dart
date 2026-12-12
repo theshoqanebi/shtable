@@ -24,6 +24,12 @@ Widget _wrap(Widget child) => MaterialApp(
       ),
     );
 
+/// The data rows on screen, across however many [DataTable]s draw them.
+List<DataRow> _dataRows(WidgetTester tester) => [
+      for (final table in tester.widgetList<DataTable>(find.byType(DataTable)))
+        ...table.rows,
+    ];
+
 /// Mimics an app's own thin wrapper around [SHTable] (e.g. an
 /// `AppDataTable`): it constructs the [SHTable] widget from inside its own
 /// `build()`, one element deeper than whoever else in the tree also listens
@@ -89,8 +95,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Color? rowColorAt(int rowIndex) {
-      final dataTable = tester.widget<DataTable>(find.byType(DataTable));
-      return dataTable.rows[rowIndex].color?.resolve(<WidgetState>{});
+      return _dataRows(tester)[rowIndex].color?.resolve(<WidgetState>{});
     }
 
     expect(rowColorAt(0), colors[0]);
@@ -275,8 +280,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final table = tester.widget<DataTable>(find.byType(DataTable));
-    expect(table.rows.first.onSelectChanged, isNull);
+    expect(_dataRows(tester).first.onSelectChanged, isNull);
     // Cells stay selectable text when rows are not tappable.
     expect(find.byType(SelectableText), findsWidgets);
   });
@@ -349,8 +353,7 @@ void main() {
 
     // With selectable and hasIndex on, user cells start at index 2.
     List<String> columnValues(int cellIndex) {
-      final table = tester.widget<DataTable>(find.byType(DataTable));
-      return table.rows
+      return _dataRows(tester)
           .map(
             (r) =>
                 ((r.cells[cellIndex].child as SizedBox).child as SelectableText)
@@ -398,10 +401,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final dataTable = tester.widget<DataTable>(find.byType(DataTable));
-    expect(dataTable.rows.length, 15); // no slicing, no padding rows
     expect(find.text('Item 0'), findsOneWidget);
+    // Rows are built lazily, so the last one appears after scrolling to it.
+    await tester.scrollUntilVisible(
+      find.text('Item 14'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Item 14'), findsOneWidget);
+    expect(find.text('16'), findsNothing); // no padding rows
     expect(controller.totalPages, 1);
   });
 
