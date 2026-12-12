@@ -1,3 +1,12 @@
+## 0.9.0
+
+- **Breaking:** migrate from `package:flutter/material.dart` to
+  `package:material_ui`. Public APIs that take or return Material types now
+  use the `material_ui` ones, so apps may need to migrate their imports too
+  (`dart fix --apply --code=migrate_design_widgets`).
+- **Breaking:** require Flutter 3.44 and Dart 3.12 or newer, as `material_ui`
+  does.
+
 ## 0.8.0
 
 - Add `SHColumn.cellBuilder` to render a column's cells as any widget (a
