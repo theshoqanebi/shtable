@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
 /// Holds and mutates the interactive state of an [SHTable]: the current page,
-/// the active search query, the active sort and the set of selected row
-/// indexes.
+/// the active search query, the active sort, resized columns and the set of
+/// selected row indexes.
 ///
 /// The controller is a [ChangeNotifier]; create one, hand it to an [SHTable]
 /// and listen to it (or read its getters) to drive UI outside the table such
@@ -105,6 +105,39 @@ class SHTableController extends ChangeNotifier {
 
   /// Whether a sort is currently active.
   bool get hasSort => _sortColumnId.isNotEmpty;
+
+  // --- Column size state ---
+  final Map<String, double> _columnWeights = {};
+
+  /// Weights that replace [SHColumn.weight], by column id (unmodifiable).
+  ///
+  /// Filled when the user resizes columns (see [SHTable.resizableColumns]).
+  /// Save this map and pass it to [setColumnWeights] later to restore the
+  /// user's layout.
+  Map<String, double> get columnWeights => Map.unmodifiable(_columnWeights);
+
+  /// Replaces the weights of the given columns, keyed by column id; other
+  /// columns keep theirs. Weights must be greater than 0.
+  void setColumnWeights(Map<String, double> weights) {
+    assert(
+      weights.values.every((w) => w > 0 && w.isFinite),
+      'weights must be finite and greater than 0',
+    );
+    var changed = false;
+    weights.forEach((id, weight) {
+      if (_columnWeights[id] == weight) return;
+      _columnWeights[id] = weight;
+      changed = true;
+    });
+    if (changed) notifyListeners();
+  }
+
+  /// Returns every column to its original [SHColumn.weight].
+  void resetColumnWeights() {
+    if (_columnWeights.isEmpty) return;
+    _columnWeights.clear();
+    notifyListeners();
+  }
 
   // --- Selection state ---
   final List<int> _selectedIndexes = [];

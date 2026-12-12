@@ -10,6 +10,7 @@ import 'builders/sh_table_row_builder.dart';
 import 'models/sh_column.dart';
 import 'sh_table_controller.dart';
 import 'sh_table_theme.dart';
+import 'widgets/column_resize_handle.dart';
 import 'widgets/sh_table_tabs.dart';
 
 /// A configurable, paginated, selectable data table.
@@ -26,6 +27,7 @@ import 'widgets/sh_table_tabs.dart';
 ///   ([fixedHeader]),
 /// * header-tap sorting on columns marked [SHColumn.sortable] (tap again to
 ///   reverse), driven by [SHTableController.sortBy],
+/// * columns the user can resize by dragging ([resizableColumns]),
 /// * price/count value formatting per column,
 /// * full theming via [SHTableTheme] and a configurable [direction],
 /// * an optional [decoration] for a border, background or shadow around the
@@ -266,6 +268,17 @@ class SHTable extends StatefulWidget {
   /// Defaults to [maxPageItems].
   final int? shimmerRowCount;
 
+  /// Whether the user can resize columns by dragging the divider between two
+  /// column headers.
+  ///
+  /// Dragging widens one column and narrows its neighbour, so the table always
+  /// fills its width. The checkbox and index columns keep their size.
+  ///
+  /// The sizes live in [SHTableController.columnWeights]. Save that map and
+  /// pass it to [SHTableController.setColumnWeights] to restore them, or call
+  /// [SHTableController.resetColumnWeights] to undo all resizing.
+  final bool resizableColumns;
+
   /// Controls the table's vertical scrolling.
   ///
   /// Use it to attach a [Scrollbar], or to restore an earlier position with
@@ -324,6 +337,7 @@ class SHTable extends StatefulWidget {
     this.rowIndicatorBuilder,
     this.isLoading = false,
     this.shimmerRowCount,
+    this.resizableColumns = false,
     this.scrollController,
     this.bottomPadding = 0,
     this.expanded = true,
@@ -345,6 +359,15 @@ class _SHTableState extends State<SHTable> {
   final RowHeights _rowHeights = RowHeights();
   final Map<int, double> _measuredHeights = {};
 
+  /// [SHTable.columns] with the user's column sizes applied.
+  List<SHColumn> _columns = const [];
+
+  /// The weights of the two columns being resized, as the drag began.
+  (SHColumn, SHColumn)? _resizing;
+
+  /// Columns cannot be dragged narrower than this.
+  static const double _minColumnWidth = 48;
+
   SHTableController get _controller => widget.controller;
   int get _currentPage => _controller.currentPage;
   int get _lastPage => _controller.totalPages;
@@ -357,7 +380,7 @@ class _SHTableState extends State<SHTable> {
   /// sorted column is hidden/gone.
   int? get _sortColumnIndex {
     if (!_controller.hasSort) return null;
-    final visible = widget.columns.where((c) => !c.hidden).toList();
+    final visible = _columns.where((c) => !c.hidden).toList();
     final index = visible.indexWhere((c) => c.id == _controller.sortColumnId);
     if (index == -1) return null;
     var offset = 0;
@@ -446,11 +469,21 @@ class _SHTableState extends State<SHTable> {
     _controller.setTotalPages(total < 1 ? 1 : total);
   }
 
+  void _applyColumnWeights() {
+    final weights = _controller.columnWeights;
+    _columns = weights.isEmpty
+        ? widget.columns
+        : [
+            for (final column in widget.columns)
+              column.copyWith(weight: weights[column.id]),
+          ];
+  }
+
   void _computeTotalWeight() {
     var sum = 0.0;
     if (widget.selectable) sum += 1; // checkbox column
     if (widget.hasIndex) sum += 1;
-    for (final column in widget.columns) {
+    for (final column in _columns) {
       if (!column.hidden) sum += column.weight;
     }
     _totalWeight = sum == 0 ? 1 : sum;
@@ -460,12 +493,13 @@ class _SHTableState extends State<SHTable> {
     var count = 0;
     if (widget.selectable) count += 1; // checkbox column
     if (widget.hasIndex) count += 1;
-    count += widget.columns.where((c) => !c.hidden).length;
+    count += _columns.where((c) => !c.hidden).length;
     return count;
   }
 
   @override
   Widget build(BuildContext context) {
+    _applyColumnWeights();
     _computeTotalWeight();
 
     final content = ScrollConfiguration(
@@ -477,9 +511,13 @@ class _SHTableState extends State<SHTable> {
               child: Column(
                 children: [
                   _buildTableArea(
-                    (_, width, __) => _buildTable(
-                      columns: _columnBuilder(width).build(),
-                      rows: _buildRows(width),
+                    (context, width, _) => _withResizeHandles(
+                      context,
+                      width,
+                      _buildTable(
+                        columns: _columnBuilder(width).build(),
+                        rows: _buildRows(width),
+                      ),
                     ),
                   ),
                   if (!widget.isLoading)
@@ -549,25 +587,36 @@ class _SHTableState extends State<SHTable> {
       // rows for: draw them all in one table.
       return Padding(
         padding: padding,
-        child: _buildTable(
-          columns: columnBuilder.build(),
-          rows: _buildRows(usableWidth),
+        child: _withResizeHandles(
+          context,
+          usableWidth,
+          _buildTable(
+            columns: columnBuilder.build(),
+            rows: _buildRows(usableWidth),
+          ),
         ),
       );
     }
 
-    final header = _buildTable(columns: columnBuilder.build());
+    final header = _withResizeHandles(
+      context,
+      usableWidth,
+      _buildTable(columns: columnBuilder.build()),
+    );
     final spacers = columnBuilder.buildSpacers();
     final shimmerRows =
         widget.isLoading ? _buildShimmerRows(usableWidth) : null;
     final rows =
         shimmerRows == null ? _visibleRows : const <Map<String, String>>[];
-    _rowHeights.update(rows, _rowMetrics(context, usableWidth));
+    _rowHeights.update(
+      rows,
+      _rowMetrics(context, usableWidth),
+      // Working out every row again on each drag movement would stutter in a
+      // long table, so rows off screen wait until the drag ends.
+      keepMetrics: _resizing != null,
+    );
     final shimmerHeight = math.max(widget.theme.dataRowMinHeight, 14.0);
-    final dataTableTheme = DataTableTheme.of(context);
-    final headerHeight = dataTableTheme.headingRowHeight ??
-        Theme.of(context).dataTableTheme.headingRowHeight ??
-        56.0; // DataTable's default
+    final headerHeight = _headerHeight(context);
     final leading = widget.fixedHeader ? 0 : 1;
 
     final list = ListView.custom(
@@ -626,6 +675,82 @@ class _SHTableState extends State<SHTable> {
     );
   }
 
+  double _headerHeight(BuildContext context) =>
+      DataTableTheme.of(context).headingRowHeight ??
+      Theme.of(context).dataTableTheme.headingRowHeight ??
+      56.0; // DataTable's default
+
+  /// Lays the draggable dividers over the header row at the top of [table].
+  Widget _withResizeHandles(
+    BuildContext context,
+    double usableWidth,
+    Widget table,
+  ) {
+    if (!widget.resizableColumns) return table;
+
+    final columns = _columns.where((c) => !c.hidden).toList();
+    final unitWidth = usableWidth / _totalWeight;
+    final handles = <Widget>[];
+    // Middle of the gap before the first user column.
+    var divider = widget.horizontalMargin - widget.columnSpacing / 2;
+    if (widget.selectable) divider += unitWidth + widget.columnSpacing;
+    if (widget.hasIndex) divider += unitWidth + widget.columnSpacing;
+    for (var i = 0; i < columns.length - 1; i++) {
+      divider += unitWidth * columns[i].weight + widget.columnSpacing;
+      handles.add(
+        PositionedDirectional(
+          key: ValueKey(columns[i].id),
+          start: divider - ColumnResizeHandle.hitWidth / 2,
+          top: 0,
+          width: ColumnResizeHandle.hitWidth,
+          height: _headerHeight(context),
+          child: ColumnResizeHandle(
+            color: widget.theme.headingTextColor,
+            onStart: () => _resizing = (columns[i], columns[i + 1]),
+            onUpdate: (distance) => _resizeColumns(distance, usableWidth),
+            onEnd: _endResize,
+          ),
+        ),
+      );
+    }
+    return Stack(fit: StackFit.passthrough, children: [table, ...handles]);
+  }
+
+  /// Moves width between the two columns being resized. [distance] counts
+  /// from where the drag began, so overshooting a limit and coming back keeps
+  /// the divider under the pointer.
+  void _resizeColumns(double distance, double usableWidth) {
+    final resizing = _resizing;
+    if (resizing == null || usableWidth <= 0) return;
+    final (before, after) = resizing;
+    final weightPerPixel = _totalWeight / usableWidth;
+    final total = before.weight + after.weight;
+    final minWeight = _minColumnWidth * weightPerPixel;
+    // A column that already is narrower may stay so, but not shrink further.
+    final lowest = math.min(minWeight, before.weight);
+    final highest = total - math.min(minWeight, after.weight);
+    final weight =
+        (before.weight + distance * weightPerPixel).clamp(lowest, highest);
+    _controller.setColumnWeights({
+      before.id: weight,
+      after.id: total - weight,
+    });
+  }
+
+  void _endResize() {
+    _resizing = null;
+    // Rebuilds to work out the heights put off during the drag. The handle can
+    // also end a drag while it is being removed, when rebuilding must wait.
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      scheduler.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else if (mounted) {
+      setState(() {});
+    }
+  }
+
   RowMetrics _rowMetrics(BuildContext context, double usableWidth) {
     final theme = Theme.of(context);
     final checkboxTheme = CheckboxTheme.of(context);
@@ -655,7 +780,7 @@ class _SHTableState extends State<SHTable> {
     }
 
     return RowMetrics(
-      columns: widget.columns,
+      columns: _columns,
       tableWidth: usableWidth,
       totalWeight: _totalWeight,
       hasIndex: widget.hasIndex,
@@ -666,7 +791,7 @@ class _SHTableState extends State<SHTable> {
       selectableText: widget.onRowTap == null,
       hasCustomContent: (widget.selectable &&
               widget.rowIndicatorBuilder != null) ||
-          widget.columns.any((c) => !c.hidden && c.cellBuilder != null),
+          _columns.any((c) => !c.hidden && c.cellBuilder != null),
     );
   }
 
@@ -684,7 +809,7 @@ class _SHTableState extends State<SHTable> {
 
   SHTableColumnBuilder _columnBuilder(double usableWidth) {
     return SHTableColumnBuilder(
-      userColumns: widget.columns,
+      userColumns: _columns,
       hasIndexCol: widget.hasIndex,
       hasSelectionCol: widget.selectable,
       showSelectAll: !widget.singleSelect,
@@ -747,7 +872,7 @@ class _SHTableState extends State<SHTable> {
   }) {
     return SHTableRowBuilder(
       startIndex: startIndex,
-      columns: widget.columns,
+      columns: _columns,
       rows: rows,
       tableWidth: usableWidth,
       totalWeight: _totalWeight,
@@ -803,7 +928,7 @@ class _SHTableState extends State<SHTable> {
       final cells = <DataCell>[];
       if (widget.selectable) cells.add(shimmerCell(unitWidth));
       if (widget.hasIndex) cells.add(shimmerCell(unitWidth));
-      for (final col in widget.columns) {
+      for (final col in _columns) {
         if (col.hidden) continue;
         cells.add(shimmerCell(usableWidth * (col.weight / _totalWeight)));
       }

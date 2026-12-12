@@ -95,8 +95,16 @@ class RowHeights {
   double _lineHeight = 0;
 
   /// Recomputes heights for [rows], reusing those of unchanged rows.
-  void update(List<Map<String, String>> rows, RowMetrics metrics) {
+  ///
+  /// With [keepMetrics], a change in [metrics] is put off until a later call
+  /// without it. Rows on screen still get their real height from [record].
+  void update(
+    List<Map<String, String>> rows,
+    RowMetrics metrics, {
+    bool keepMetrics = false,
+  }) {
     final old = _metrics;
+    if (keepMetrics && old != null) metrics = old;
     if (old == null || !old._sameAs(metrics)) {
       _rows = const [];
       _heights = const [];
