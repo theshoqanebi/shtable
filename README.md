@@ -44,7 +44,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shtable: ^0.10.0
+  shtable: ^0.10.1
 ```
 
 Then import it:

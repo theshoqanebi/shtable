@@ -1,3 +1,11 @@
+## 0.10.1
+
+- Fix long jumps (dragging the scrollbar, `jumpTo`) freezing tables without
+  pagination. Row heights are now known up front, so a jump no longer lays out
+  every row on the way.
+- Fix the scrollbar drifting when rows have different heights: the table now
+  reports its exact scroll length.
+
 ## 0.10.0
 
 - **Breaking:** without pagination, the header row now stays visible while the
