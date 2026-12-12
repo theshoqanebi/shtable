@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/sh_column.dart';
@@ -55,10 +57,38 @@ class SHTableColumnBuilder {
     return columns;
   }
 
+  /// Builds blank columns that take exactly the same widths as [build].
+  ///
+  /// Used for the scrolling body of a fixed-header table, whose own heading
+  /// row is collapsed: the real header is a separate table above it.
+  List<DataColumn> buildSpacers() {
+    DataColumn spacer(double width, {bool numeric = false}) => DataColumn(
+          numeric: numeric,
+          label: SizedBox(width: width),
+        );
+
+    return [
+      if (hasSelectionCol) spacer(_unitWidth),
+      if (hasIndexCol) spacer(_unitWidth),
+      for (final column in userColumns)
+        if (!column.hidden)
+          spacer(
+            // A tappable header is never narrower than its sort arrow.
+            column.sortable && onSort != null
+                ? math.max(_columnWidth(column), _sortArrowWidth)
+                : _columnWidth(column),
+            numeric: column.isNumeric,
+          ),
+    ];
+  }
+
   /// `DataTable`'s own arrow icon (16) plus the gap before it (2).
   static const double _sortArrowWidth = 18;
 
   double get _unitWidth => tableWidth * (1.0 / totalWeight);
+
+  double _columnWidth(SHColumn column) =>
+      tableWidth * (column.weight / totalWeight);
 
   DataColumn _checkColumn() {
     if (!showSelectAll) {
@@ -96,23 +126,31 @@ class SHTableColumnBuilder {
   }
 
   DataColumn _dataColumn(SHColumn column) {
-    final width = tableWidth * (column.weight / totalWeight);
+    final width = _columnWidth(column);
     final sortCallback = onSort;
     // DataTable draws the sort arrow beside the label, so a sortable label
     // gives up that room; otherwise every sortable column widens the table.
     final labelWidth =
         column.sortable ? (width - _sortArrowWidth).clamp(0.0, width) : width;
+    // Without a callback DataTable draws no arrow, so its room is kept blank
+    // on the same side; the header then keeps its width and text position.
+    final blankArrow = sortCallback == null ? width - labelWidth : 0.0;
     return DataColumn(
       numeric: column.isNumeric,
       onSort: column.sortable && sortCallback != null
           ? (columnIndex, ascending) => sortCallback(column.id, ascending)
           : null,
-      label: SizedBox(
-        width: labelWidth,
-        child: Text(
-          column.title,
-          textAlign: TextAlign.center,
-          style: _headerStyle,
+      label: Padding(
+        padding: column.isNumeric
+            ? EdgeInsets.only(left: blankArrow)
+            : EdgeInsetsDirectional.only(end: blankArrow),
+        child: SizedBox(
+          width: labelWidth,
+          child: Text(
+            column.title,
+            textAlign: TextAlign.center,
+            style: _headerStyle,
+          ),
         ),
       ),
     );

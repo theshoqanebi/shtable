@@ -18,6 +18,8 @@ import 'widgets/sh_table_tabs.dart';
 /// * weighted column widths that fill the available width,
 /// * optional client-side pagination with a windowed page bar, or your own
 ///   pagination UI via [paginationBuilder],
+/// * an optional header that stays in place while the rows scroll
+///   ([fixedHeader]),
 /// * header-tap sorting on columns marked [SHColumn.sortable] (tap again to
 ///   reverse), driven by [SHTableController.sortBy],
 /// * price/count value formatting per column,
@@ -75,6 +77,24 @@ class SHTable extends StatefulWidget {
   /// When `false`, every (filtered) row is rendered and [maxPageItems] is
   /// ignored; [SHTableController.totalPages] stays at 1.
   final bool pagination;
+
+  /// Whether the header row stays visible while the rows scroll under it.
+  ///
+  /// Applies only when [pagination] is `false`; ignored otherwise. The table
+  /// needs a bounded height to scroll within, which it has by default (see
+  /// [expanded]). With `expanded: false`, give it one yourself (for example
+  /// with a [SizedBox]); in an unbounded parent, such as another scroll view,
+  /// the header scrolls away with the rows.
+  ///
+  /// ```dart
+  /// SHTable(
+  ///   controller: controller,
+  ///   columns: columns,
+  ///   rows: rows,
+  ///   fixedHeader: true,
+  /// )
+  /// ```
+  final bool fixedHeader;
 
   /// When paginating, pad the last page with blank rows so every page has the
   /// same height. Ignored when [pagination] is `false`.
@@ -260,6 +280,7 @@ class SHTable extends StatefulWidget {
     this.selectable = true,
     this.singleSelect = false,
     this.pagination = false,
+    this.fixedHeader = false,
     this.fillEmpty = true,
     this.indexLabel = '#',
     this.maxPageItems = 10,
@@ -417,86 +438,128 @@ class _SHTableState extends State<SHTable> {
 
     final content = ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-      child: SingleChildScrollView(
-        child: Column(
-          children: [
-            Container(
-              decoration: widget.decoration,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final usableWidth = constraints.maxWidth -
-                      (widget.horizontalMargin * 2) -
-                      (widget.columnSpacing * (_visibleColumnCount - 1));
-                  return _buildTable(usableWidth < 0 ? 0 : usableWidth);
-                },
+      child: widget.fixedHeader && !widget.pagination
+          // Loosens the height, so a short table (and its decoration) still
+          // ends at its last row instead of stretching to fill the parent.
+          ? Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1,
+              child: _buildTableArea(fixedHeader: true),
+            )
+          : SingleChildScrollView(
+              child: Column(
+                children: [
+                  _buildTableArea(fixedHeader: false),
+                  if (widget.pagination && !widget.isLoading)
+                    widget.paginationBuilder?.call(context) ??
+                        _buildPaginationBar(),
+                ],
               ),
             ),
-            if (widget.pagination && !widget.isLoading)
-              widget.paginationBuilder?.call(context) ?? _buildPaginationBar(),
-          ],
-        ),
-      ),
     );
 
     return widget.expanded ? Expanded(child: content) : content;
   }
 
-  Widget _buildTable(double usableWidth) {
-    final theme = widget.theme;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(theme.borderRadius - 1),
-      child: Directionality(
-        textDirection: widget.direction,
-        child: DataTable(
-          columnSpacing: widget.columnSpacing,
-          horizontalMargin: widget.horizontalMargin,
-          dataRowMinHeight: theme.dataRowMinHeight,
-          dataRowMaxHeight: double.infinity,
-          dividerThickness: theme.dividerThickness,
-          // Rows use onSelectChanged for taps; without this DataTable would
-          // add its own leading checkbox column next to ours.
-          showCheckboxColumn: false,
-          sortColumnIndex: _sortColumnIndex,
-          sortAscending: _controller.sortAscending,
-          headingRowColor: WidgetStateProperty.resolveWith<Color?>(
-            (states) => theme.headingRowColor,
-          ),
-          columns: SHTableColumnBuilder(
-            userColumns: widget.columns,
-            hasIndexCol: widget.hasIndex,
-            hasSelectionCol: widget.selectable,
-            showSelectAll: !widget.singleSelect,
-            indexColumnLabel: widget.indexLabel,
-            isAllChecked: _checkAll,
-            totalWeight: _totalWeight,
-            tableWidth: usableWidth,
-            theme: theme,
-            onCheckAll: widget.isLoading ? (_) {} : _checkAllItems,
-            onSort: widget.isLoading
-                ? null
-                : (colId, ascending) =>
-                    _controller.sortBy(colId, ascending: ascending),
-          ).build(),
-          rows: widget.isLoading
-              ? _buildShimmerRows(usableWidth)
-              : SHTableRowBuilder(
-                  startIndex: _pageStart,
-                  columns: widget.columns,
-                  rows: _visibleRows,
-                  tableWidth: usableWidth,
-                  totalWeight: _totalWeight,
-                  checkedList: _visibleChecks,
-                  hasIndexCol: widget.hasIndex,
-                  hasSelectionCol: widget.selectable,
-                  theme: theme,
-                  onItemCheck: _singleItemCheck,
-                  onRowTap: widget.onRowTap,
-                  isRowMuted: widget.isRowMuted,
-                  rowIndicatorBuilder: widget.rowIndicatorBuilder,
-                ).build(),
-        ),
+  /// The decorated table, sized to the available width.
+  Widget _buildTableArea({required bool fixedHeader}) {
+    return Container(
+      decoration: widget.decoration,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final availableWidth = constraints.maxWidth -
+              (widget.horizontalMargin * 2) -
+              (widget.columnSpacing * (_visibleColumnCount - 1));
+          final usableWidth = availableWidth < 0 ? 0.0 : availableWidth;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(widget.theme.borderRadius - 1),
+            child: Directionality(
+              textDirection: widget.direction,
+              // Unbounded height leaves nothing to scroll within, so the
+              // header can only be part of the table.
+              child: fixedHeader && constraints.hasBoundedHeight
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildTable(usableWidth, showRows: false),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: _buildTable(usableWidth, showHeader: false),
+                          ),
+                        ),
+                      ],
+                    )
+                  : _buildTable(usableWidth),
+            ),
+          );
+        },
       ),
     );
+  }
+
+  /// Builds the [DataTable]. A fixed header splits it in two, one with only
+  /// the header ([showRows] `false`) above one with only the rows
+  /// ([showHeader] `false`); both get identical column widths.
+  Widget _buildTable(
+    double usableWidth, {
+    bool showHeader = true,
+    bool showRows = true,
+  }) {
+    final theme = widget.theme;
+    final columnBuilder = SHTableColumnBuilder(
+      userColumns: widget.columns,
+      hasIndexCol: widget.hasIndex,
+      hasSelectionCol: widget.selectable,
+      showSelectAll: !widget.singleSelect,
+      indexColumnLabel: widget.indexLabel,
+      isAllChecked: _checkAll,
+      totalWeight: _totalWeight,
+      tableWidth: usableWidth,
+      theme: theme,
+      onCheckAll: widget.isLoading ? (_) {} : _checkAllItems,
+      onSort: widget.isLoading
+          ? null
+          : (colId, ascending) =>
+              _controller.sortBy(colId, ascending: ascending),
+    );
+    return DataTable(
+      columnSpacing: widget.columnSpacing,
+      horizontalMargin: widget.horizontalMargin,
+      headingRowHeight: showHeader ? null : 0,
+      dataRowMinHeight: theme.dataRowMinHeight,
+      dataRowMaxHeight: double.infinity,
+      dividerThickness: theme.dividerThickness,
+      // Rows use onSelectChanged for taps; without this DataTable would
+      // add its own leading checkbox column next to ours.
+      showCheckboxColumn: false,
+      sortColumnIndex: _sortColumnIndex,
+      sortAscending: _controller.sortAscending,
+      headingRowColor: WidgetStateProperty.resolveWith<Color?>(
+        (states) => theme.headingRowColor,
+      ),
+      columns:
+          showHeader ? columnBuilder.build() : columnBuilder.buildSpacers(),
+      rows: showRows ? _buildRows(usableWidth) : const [],
+    );
+  }
+
+  List<DataRow> _buildRows(double usableWidth) {
+    if (widget.isLoading) return _buildShimmerRows(usableWidth);
+    return SHTableRowBuilder(
+      startIndex: _pageStart,
+      columns: widget.columns,
+      rows: _visibleRows,
+      tableWidth: usableWidth,
+      totalWeight: _totalWeight,
+      checkedList: _visibleChecks,
+      hasIndexCol: widget.hasIndex,
+      hasSelectionCol: widget.selectable,
+      theme: widget.theme,
+      onItemCheck: _singleItemCheck,
+      onRowTap: widget.onRowTap,
+      isRowMuted: widget.isRowMuted,
+      rowIndicatorBuilder: widget.rowIndicatorBuilder,
+    ).build();
   }
 
   /// Placeholder rows shown while [SHTable.isLoading]: one shimmering
