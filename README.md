@@ -20,6 +20,7 @@ selection, search and the current page can be shared with the rest of your UI.
 ## Features
 
 - Weighted columns — each column's width is `tableWidth * weight / totalWeight`.
+- Optional column resizing by dragging the header dividers.
 - Built-in selection — per-row checkboxes plus a header select-all, or one row
   at a time with `singleSelect: true`.
 - Optional 1-based index column with a customizable header label.
@@ -44,7 +45,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shtable: ^0.10.1
+  shtable: ^0.11.0
 ```
 
 Then import it:
@@ -222,6 +223,31 @@ SHTable(
       ? const Icon(Icons.pause_circle_outline, size: 12)
       : const Icon(Icons.circle, size: 8, color: Colors.green),
 );
+```
+
+## Resizing columns
+
+Pass `resizableColumns: true` to let users drag the divider between two column
+headers. One column widens and its neighbour narrows, so the table always fills
+its width. Columns stop at 48 logical pixels, and the checkbox and index
+columns keep their size.
+
+```dart
+SHTable(
+  controller: controller,
+  columns: columns,
+  rows: rows,
+  resizableColumns: true,
+);
+```
+
+The sizes live in the controller as weights by column id, so an app can save
+and restore them:
+
+```dart
+final saved = controller.columnWeights; // Map<String, double>
+controller.setColumnWeights(saved);     // restore
+controller.resetColumnWeights();        // back to each SHColumn.weight
 ```
 
 ## Row taps and hover
@@ -418,7 +444,7 @@ With `priceFormat` or `countFormat`, a value that is not a number shows as `0`.
 | Type | Purpose |
 | --- | --- |
 | `SHTable` | The table widget. |
-| `SHTableController` | Pagination, search, sort and selection state (`ChangeNotifier`). |
+| `SHTableController` | Pagination, search, sort, column size and selection state (`ChangeNotifier`). |
 | `SHColumn` | Column definition (id, title, weight, formatting, custom cell). |
 | `SHTableTheme` | Colors, font and sizing; `light` / `dark` presets and `copyWith`. |
 | `SHTablePaginationLabels` | Previous/next labels; `arabic` preset. |
@@ -434,7 +460,8 @@ flutter test
 ```
 
 Covers the controller and, through widget tests, rendering, selection, sorting,
-pagination, scrolling, search, row taps, loading, custom cells, row markers and muted rows.
+pagination, scrolling, column resizing, search, row taps, loading, custom cells,
+row markers and muted rows.
 
 ## License
 

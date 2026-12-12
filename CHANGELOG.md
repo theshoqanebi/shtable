@@ -1,3 +1,11 @@
+## 0.11.0
+
+- Add `SHTable.resizableColumns` to let users resize columns by dragging the
+  divider between two headers. One column widens and its neighbour narrows, so
+  the table still fills its width.
+- Add `SHTableController.columnWeights`, `setColumnWeights` and
+  `resetColumnWeights` to save, restore and reset column sizes.
+
 ## 0.10.1
 
 - Fix long jumps (dragging the scrollbar, `jumpTo`) freezing tables without
