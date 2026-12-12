@@ -1,3 +1,19 @@
+## 0.10.0
+
+- **Breaking:** without pagination, the header row now stays visible while the
+  rows scroll. Set the new `SHTable.fixedHeader` to `false` to let it scroll
+  away as before.
+- Without pagination, build only the rows near the visible area, so long
+  tables no longer draw every row up front. Each row is now its own
+  `DataTable`, and a stateful `cellBuilder` widget can lose its state when its
+  row scrolls far out of view. In a parent with unbounded height, every row is
+  still built.
+- Add `SHTable.scrollController`, to attach a scrollbar or restore a scroll
+  position.
+- Add `SHTable.bottomPadding`, so floating buttons do not cover the last row.
+- `SHTableColumnBuilder` gains `buildSpacers()`, blank columns with the same
+  widths as the header, for laying out rows apart from it.
+
 ## 0.9.0
 
 - **Breaking:** migrate from `package:flutter/material.dart` to

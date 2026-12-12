@@ -25,6 +25,8 @@ selection, search and the current page can be shared with the rest of your UI.
 - Optional 1-based index column with a customizable header label.
 - Client-side pagination with a sliding page window, first/last shortcuts and
   ellipses, or your own pagination UI.
+- Without pagination, a header that stays visible and rows built only as they
+  scroll into view.
 - Search on any column, case-insensitive, driven by the controller.
 - Header-tap sorting on columns marked `sortable`.
 - Value formatting per column: thousands separators and trailing-`.0` trimming.
@@ -42,7 +44,7 @@ Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shtable: ^0.9.0
+  shtable: ^0.10.0
 ```
 
 Then import it:
@@ -282,6 +284,39 @@ SHTable(
 `SHTable` already rebuilds, calling the builder again, whenever the controller
 changes.
 
+## Scrolling
+
+Without pagination, the header stays in place while the rows scroll under it,
+and only the rows near the visible area are built. Pass `fixedHeader: false` to
+let the header scroll away with the rows.
+
+This needs a bounded height, which the default `expanded: true` provides; with
+`expanded: false`, wrap the table in something like an `Expanded` or a
+`SizedBox`. Inside another scroll view every row is built and the header scrolls
+away with them.
+
+Two options work with and without pagination:
+
+- `scrollController` attaches a scrollbar or restores a scroll position.
+- `bottomPadding` leaves blank space at the end, so floating buttons do not
+  cover the last row.
+
+```dart
+Expanded(
+  child: Scrollbar(
+    controller: scrollController,
+    child: SHTable(
+      controller: controller,
+      columns: columns,
+      rows: rows,
+      scrollController: scrollController,
+      bottomPadding: 80,
+      expanded: false,
+    ),
+  ),
+);
+```
+
 ## Loading state
 
 While `isLoading` is `true`, shimmering placeholder bars (via
@@ -399,7 +434,7 @@ flutter test
 ```
 
 Covers the controller and, through widget tests, rendering, selection, sorting,
-pagination, search, row taps, loading, custom cells, row markers and muted rows.
+pagination, scrolling, search, row taps, loading, custom cells, row markers and muted rows.
 
 ## License
 
