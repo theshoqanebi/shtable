@@ -23,6 +23,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Simulate loading'));
     await tester.pump();
+    // Let the button finish animating out; loading is still running.
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 3));
