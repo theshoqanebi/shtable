@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
+import 'builders/row_heights.dart';
 import 'builders/sh_table_column_builder.dart';
 import 'builders/sh_table_row_builder.dart';
 import 'models/sh_column.dart';
@@ -338,6 +342,8 @@ class _SHTableState extends State<SHTable> {
   bool _checkAll = false;
   List<bool> _checkStatus = [];
   double _totalWeight = 1;
+  final RowHeights _rowHeights = RowHeights();
+  final Map<int, double> _measuredHeights = {};
 
   SHTableController get _controller => widget.controller;
   int get _currentPage => _controller.currentPage;
@@ -471,7 +477,7 @@ class _SHTableState extends State<SHTable> {
               child: Column(
                 children: [
                   _buildTableArea(
-                    (width, _) => _buildTable(
+                    (_, width, __) => _buildTable(
                       columns: _columnBuilder(width).build(),
                       rows: _buildRows(width),
                     ),
@@ -497,7 +503,11 @@ class _SHTableState extends State<SHTable> {
   /// The decorated table area. [builder] gets the width left for columns and
   /// whether the height is bounded.
   Widget _buildTableArea(
-    Widget Function(double usableWidth, bool boundedHeight) builder,
+    Widget Function(
+      BuildContext context,
+      double usableWidth,
+      bool boundedHeight,
+    ) builder,
   ) {
     return Container(
       decoration: widget.decoration,
@@ -511,6 +521,7 @@ class _SHTableState extends State<SHTable> {
             child: Directionality(
               textDirection: widget.direction,
               child: builder(
+                context,
                 usableWidth < 0 ? 0 : usableWidth,
                 constraints.hasBoundedHeight,
               ),
@@ -525,7 +536,11 @@ class _SHTableState extends State<SHTable> {
   /// row is its own one-row [DataTable], so only rows near the visible area
   /// are built. Column widths do not depend on cell content, which keeps the
   /// separate tables aligned.
-  Widget _buildScrollingTable(double usableWidth, bool boundedHeight) {
+  Widget _buildScrollingTable(
+    BuildContext context,
+    double usableWidth,
+    bool boundedHeight,
+  ) {
     final columnBuilder = _columnBuilder(usableWidth);
     final padding = EdgeInsets.only(bottom: widget.bottomPadding);
 
@@ -545,34 +560,62 @@ class _SHTableState extends State<SHTable> {
     final spacers = columnBuilder.buildSpacers();
     final shimmerRows =
         widget.isLoading ? _buildShimmerRows(usableWidth) : null;
-    final rows = shimmerRows == null ? _visibleRows : const <Map<String, String>>[];
+    final rows =
+        shimmerRows == null ? _visibleRows : const <Map<String, String>>[];
+    _rowHeights.update(rows, _rowMetrics(context, usableWidth));
+    final shimmerHeight = math.max(widget.theme.dataRowMinHeight, 14.0);
+    final dataTableTheme = DataTableTheme.of(context);
+    final headerHeight = dataTableTheme.headingRowHeight ??
+        Theme.of(context).dataTableTheme.headingRowHeight ??
+        56.0; // DataTable's default
     final leading = widget.fixedHeader ? 0 : 1;
 
-    final list = ListView.builder(
+    final list = ListView.custom(
       controller: widget.scrollController,
       // Hugs short content; with a bounded height it still builds lazily.
       shrinkWrap: true,
       // ListView's default physics would let even a short table be dragged.
       physics: const ScrollPhysics(),
       padding: padding,
-      itemCount: leading + (shimmerRows?.length ?? rows.length),
-      itemBuilder: (context, item) {
-        if (item < leading) return header;
+      // With every height known, a long jump goes straight to its target
+      // instead of laying out all the rows on the way.
+      itemExtentBuilder: (item, _) {
+        if (item < leading) return headerHeight;
         final index = item - leading;
-        return _buildTable(
-          columns: spacers,
-          showHeader: false,
-          rows: [
-            shimmerRows?[index] ??
-                _rowBuilder(
-                  usableWidth,
-                  startIndex: index,
-                  rows: [rows[index]],
-                  checks: [index < _checkStatus.length && _checkStatus[index]],
-                ).build().single,
-          ],
-        );
+        if (shimmerRows != null) {
+          return index < shimmerRows.length ? shimmerHeight : null;
+        }
+        return index < rows.length ? _rowHeights[index] : null;
       },
+      childrenDelegate: KnownLengthDelegate(
+        (context, item) {
+          if (item < leading) return header;
+          final index = item - leading;
+          final row = _buildTable(
+            columns: spacers,
+            showHeader: false,
+            rows: [
+              shimmerRows?[index] ??
+                  _rowBuilder(
+                    usableWidth,
+                    startIndex: index,
+                    rows: [rows[index]],
+                    checks: [index < _checkStatus.length && _checkStatus[index]],
+                  ).build().single,
+            ],
+          );
+          if (shimmerRows != null) return row;
+          return NaturalHeightReporter(
+            onHeight: (height) => _onRowMeasured(index, height),
+            child: row,
+          );
+        },
+        childCount: leading + (shimmerRows?.length ?? rows.length),
+        length: leading * headerHeight +
+            (shimmerRows == null
+                ? _rowHeights.total
+                : shimmerRows.length * shimmerHeight),
+      ),
     );
     if (!widget.fixedHeader) return list;
 
@@ -581,6 +624,62 @@ class _SHTableState extends State<SHTable> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [header, Flexible(child: list)],
     );
+  }
+
+  RowMetrics _rowMetrics(BuildContext context, double usableWidth) {
+    final theme = Theme.of(context);
+    final checkboxTheme = CheckboxTheme.of(context);
+    final bodyStyle = theme.textTheme.bodyMedium!;
+    final minHeight = widget.theme.dataRowMinHeight;
+
+    var checkboxHeight = 0.0;
+    if (widget.selectable) {
+      final tapTarget =
+          checkboxTheme.materialTapTargetSize ?? theme.materialTapTargetSize;
+      final density = checkboxTheme.visualDensity ?? theme.visualDensity;
+      checkboxHeight = kMinInteractiveDimension +
+          density.baseSizeAdjustment.dy -
+          (tapTarget == MaterialTapTargetSize.shrinkWrap ? 8 : 0);
+    }
+
+    // The style DataTable gives its cells, plus the theme's font.
+    var style = bodyStyle
+        .merge(
+          DataTableTheme.of(context).dataTextStyle ??
+              theme.dataTableTheme.dataTextStyle ??
+              bodyStyle,
+        )
+        .merge(TextStyle(fontFamily: widget.theme.fontFamily));
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+
+    return RowMetrics(
+      columns: widget.columns,
+      tableWidth: usableWidth,
+      totalWeight: _totalWeight,
+      hasIndex: widget.hasIndex,
+      minHeight: math.max(minHeight, checkboxHeight),
+      blankHeight: minHeight,
+      textStyle: style,
+      textScaler: MediaQuery.textScalerOf(context),
+      selectableText: widget.onRowTap == null,
+      hasCustomContent: (widget.selectable &&
+              widget.rowIndicatorBuilder != null) ||
+          widget.columns.any((c) => !c.hidden && c.cellBuilder != null),
+    );
+  }
+
+  /// Runs during layout, so the correction waits for the end of the frame.
+  void _onRowMeasured(int index, double height) {
+    if (_measuredHeights.isEmpty) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        final measured = Map.of(_measuredHeights);
+        _measuredHeights.clear();
+        if (mounted && _rowHeights.record(measured)) setState(() {});
+      });
+    }
+    _measuredHeights[index] = height;
   }
 
   SHTableColumnBuilder _columnBuilder(double usableWidth) {

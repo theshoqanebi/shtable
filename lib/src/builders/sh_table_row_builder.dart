@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 
 import '../models/sh_column.dart';
 import '../sh_table_theme.dart';
+import 'cell_value_format.dart';
 
 /// Builds the [DataRow] list for an [SHTable], including the optional leading
 /// checkbox cell, the optional index cell and one cell per visible column.
@@ -49,8 +49,6 @@ class SHTableRowBuilder {
     this.rowIndicatorBuilder,
   });
 
-  static final NumberFormat _priceFormat = NumberFormat('#,##0', 'en_US');
-
   /// Builds one [DataRow] per row map.
   List<DataRow> build() {
     return rows
@@ -93,7 +91,7 @@ class SHTableRowBuilder {
       }
       cells.add(
         _cell(
-          text: _formatValue(col, rowData[col.id]),
+          text: formatCellValue(col, rowData[col.id]),
           color: isChecked
               ? theme.selectedTextColor
               : muted
@@ -132,20 +130,6 @@ class SHTableRowBuilder {
       return colors[globalIndex % colors.length];
     }
     return theme.rowColor;
-  }
-
-  String? _formatValue(SHColumn col, String? raw) {
-    if (raw == null) return null;
-    if (col.priceFormat) {
-      return _priceFormat.format(num.tryParse(raw) ?? 0);
-    }
-    if (col.countFormat) {
-      final value = double.tryParse(raw) ?? 0;
-      return value == value.truncateToDouble()
-          ? value.toInt().toString() // 1.0 -> '1'
-          : value.toString(); // 1.5 -> '1.5'
-    }
-    return raw;
   }
 
   DataRow _emptyRow(int globalIndex) {
