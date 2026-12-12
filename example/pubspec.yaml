@@ -13,7 +13,7 @@ dependencies:
   shtable:
     path: ../
 
-  material_ui: any
+  material_ui: ^1.1.0
 dev_dependencies:
   flutter_lints: ^4.0.0
   flutter_test:
