@@ -1,6 +1,6 @@
 // A smoke test of the example's modes. Named `widget_test.dart` so that
 // `flutter create .` keeps it instead of adding its own template.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shtable_example/main.dart';
 

@@ -1,7 +1,7 @@
 /// Sample data and cell builders for the example.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shtable/shtable.dart';
 
 /// Every string the example shows, in both of its languages.
