@@ -16,10 +16,10 @@ screenshots:
   - description: The shimmer loading state.
     path: doc/screenshots/loading.png
 
-# Row.spacing and WidgetStateProperty (used by SHTable) require Flutter 3.27+.
+# material_ui requires Flutter 3.44+ and Dart 3.12+.
 environment:
-  sdk: ">=3.6.0 <4.0.0"
-  flutter: ">=3.27.0"
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: ">=3.44.0"
 
 dependencies:
   flutter:

@@ -51,7 +51,7 @@ Then import it:
 import 'package:shtable/shtable.dart';
 ```
 
-Requires Flutter 3.27 or newer.
+Requires Flutter 3.44 (Dart 3.12) or newer.
 
 ## Quick start
 
